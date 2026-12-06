@@ -1,11 +1,25 @@
 import { NextResponse } from "next/server";
 import { deleteProviderConnectionsByProvider, deleteProviderNode, getProviderConnections, getProviderNodeById, updateProviderConnection, updateProviderNode } from "@/models";
+import {
+  validateAndNormalizeBaseUrl,
+  validateProviderNodeApiType,
+} from "@/lib/providerNodeValidation";
 
 // PUT /api/provider-nodes/[id] - Update provider node
 export async function PUT(request, { params }) {
   try {
     const { id } = await params;
-    const body = await request.json();
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
+
     const { name, prefix, apiType, baseUrl } = body;
     const node = await getProviderNodeById(id);
 
@@ -13,49 +27,32 @@ export async function PUT(request, { params }) {
       return NextResponse.json({ error: "Provider node not found" }, { status: 404 });
     }
 
-    if (!name?.trim()) {
+    if (typeof name !== "string" || !name.trim()) {
       return NextResponse.json({ error: "Name is required" }, { status: 400 });
     }
 
-    if (!prefix?.trim()) {
+    if (typeof prefix !== "string" || !prefix.trim()) {
       return NextResponse.json({ error: "Prefix is required" }, { status: 400 });
     }
 
-    // Only validate apiType for OpenAI Compatible nodes
-    if (node.type === "openai-compatible" && (!apiType || !["chat", "responses"].includes(apiType))) {
-      return NextResponse.json({ error: "Invalid OpenAI compatible API type" }, { status: 400 });
+    const apiTypeResult = validateProviderNodeApiType(node.type, apiType, { requiredForOpenAI: true });
+    if (!apiTypeResult.valid) {
+      return NextResponse.json({ error: apiTypeResult.error }, { status: 400 });
     }
 
-    if (!baseUrl?.trim()) {
-      return NextResponse.json({ error: "Base URL is required" }, { status: 400 });
-    }
-
-    let sanitizedBaseUrl = baseUrl.trim();
-    
-    // Sanitize Base URL for Anthropic Compatible
-    if (node.type === "anthropic-compatible") {
-      sanitizedBaseUrl = sanitizedBaseUrl.replace(/\/$/, "");
-      if (sanitizedBaseUrl.endsWith("/messages")) {
-        sanitizedBaseUrl = sanitizedBaseUrl.slice(0, -9); // remove /messages
-      }
-    }
-
-    // Sanitize Base URL for Custom Embedding (strip trailing slash and /embeddings)
-    if (node.type === "custom-embedding") {
-      sanitizedBaseUrl = sanitizedBaseUrl.replace(/\/$/, "");
-      if (sanitizedBaseUrl.endsWith("/embeddings")) {
-        sanitizedBaseUrl = sanitizedBaseUrl.slice(0, -"/embeddings".length);
-      }
+    const urlResult = validateAndNormalizeBaseUrl(baseUrl, { nodeType: node.type });
+    if (!urlResult.valid) {
+      return NextResponse.json({ error: urlResult.error }, { status: 400 });
     }
 
     const updates = {
       name: name.trim(),
       prefix: prefix.trim(),
-      baseUrl: sanitizedBaseUrl,
+      baseUrl: urlResult.baseUrl,
     };
 
-    if (node.type === "openai-compatible") {
-      updates.apiType = apiType;
+    if (apiTypeResult.apiType !== undefined) {
+      updates.apiType = apiTypeResult.apiType;
     }
 
     const updated = await updateProviderNode(id, updates);
@@ -66,8 +63,8 @@ export async function PUT(request, { params }) {
         providerSpecificData: {
           ...(connection.providerSpecificData || {}),
           prefix: prefix.trim(),
-          apiType: node.type === "openai-compatible" ? apiType : undefined,
-          baseUrl: sanitizedBaseUrl,
+          apiType: apiTypeResult.apiType,
+          baseUrl: urlResult.baseUrl,
           nodeName: updated.name,
         }
       })

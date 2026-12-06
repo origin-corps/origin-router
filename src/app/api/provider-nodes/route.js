@@ -2,19 +2,18 @@ import { NextResponse } from "next/server";
 import { createProviderNode, getProviderNodes } from "@/models";
 import { OPENAI_COMPATIBLE_PREFIX, ANTHROPIC_COMPATIBLE_PREFIX, CUSTOM_EMBEDDING_PREFIX } from "@/shared/constants/providers";
 import { generateId } from "@/shared/utils";
+import {
+  validateAndNormalizeBaseUrl,
+  validateProviderNodeApiType,
+  validateProviderNodeType,
+} from "@/lib/providerNodeValidation";
 
 export const dynamic = "force-dynamic";
 
-const OPENAI_COMPATIBLE_DEFAULTS = {
-  baseUrl: "https://api.openai.com/v1",
-};
-
-const ANTHROPIC_COMPATIBLE_DEFAULTS = {
-  baseUrl: "https://api.anthropic.com/v1",
-};
-
-const CUSTOM_EMBEDDING_DEFAULTS = {
-  baseUrl: "https://api.openai.com/v1",
+const DEFAULT_BASE_URLS = {
+  "openai-compatible": "https://api.openai.com/v1",
+  "anthropic-compatible": "https://api.anthropic.com/v1",
+  "custom-embedding": "https://api.openai.com/v1",
 };
 
 // GET /api/provider-nodes - List all provider nodes
@@ -31,72 +30,68 @@ export async function GET() {
 // POST /api/provider-nodes - Create provider node
 export async function POST(request) {
   try {
-    const body = await request.json();
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
+
     const { name, prefix, apiType, baseUrl, type } = body;
 
-    if (!name?.trim()) {
+    if (typeof name !== "string" || !name.trim()) {
       return NextResponse.json({ error: "Name is required" }, { status: 400 });
     }
 
-    if (!prefix?.trim()) {
+    if (typeof prefix !== "string" || !prefix.trim()) {
       return NextResponse.json({ error: "Prefix is required" }, { status: 400 });
     }
 
-    // Determine type
-    const nodeType = type || "openai-compatible";
+    const typeResult = validateProviderNodeType(type);
+    if (!typeResult.valid) {
+      return NextResponse.json({ error: typeResult.error }, { status: 400 });
+    }
+    const nodeType = typeResult.type;
 
-    if (nodeType === "openai-compatible") {
-      if (!apiType || !["chat", "responses"].includes(apiType)) {
-        return NextResponse.json({ error: "Invalid OpenAI compatible API type" }, { status: 400 });
-      }
-
-      const node = await createProviderNode({
-        id: `${OPENAI_COMPATIBLE_PREFIX}${apiType}-${generateId()}`,
-        type: "openai-compatible",
-        prefix: prefix.trim(),
-        apiType,
-        baseUrl: (baseUrl || OPENAI_COMPATIBLE_DEFAULTS.baseUrl).trim(),
-        name: name.trim(),
-      });
-      return NextResponse.json({ node }, { status: 201 });
+    const apiTypeResult = validateProviderNodeApiType(nodeType, apiType, { requiredForOpenAI: true });
+    if (!apiTypeResult.valid) {
+      return NextResponse.json({ error: apiTypeResult.error }, { status: 400 });
     }
 
-    if (nodeType === "custom-embedding") {
-      // Strip trailing slash and /embeddings if user pasted full endpoint
-      let sanitizedBaseUrl = (baseUrl || CUSTOM_EMBEDDING_DEFAULTS.baseUrl).trim().replace(/\/$/, "");
-      if (sanitizedBaseUrl.endsWith("/embeddings")) {
-        sanitizedBaseUrl = sanitizedBaseUrl.slice(0, -"/embeddings".length);
+    let resolvedBaseUrl = DEFAULT_BASE_URLS[nodeType];
+    if (baseUrl !== undefined && baseUrl !== null) {
+      const urlResult = validateAndNormalizeBaseUrl(baseUrl, { nodeType });
+      if (!urlResult.valid) {
+        return NextResponse.json({ error: urlResult.error }, { status: 400 });
       }
-
-      const node = await createProviderNode({
-        id: `${CUSTOM_EMBEDDING_PREFIX}${generateId()}`,
-        type: "custom-embedding",
-        prefix: prefix.trim(),
-        baseUrl: sanitizedBaseUrl,
-        name: name.trim(),
-      });
-      return NextResponse.json({ node }, { status: 201 });
+      resolvedBaseUrl = urlResult.baseUrl;
     }
 
-    if (nodeType === "anthropic-compatible") {
-      // Sanitize Base URL: remove trailing slash, and remove trailing /messages if user added it
-      // This prevents double-appending /messages at runtime
-      let sanitizedBaseUrl = (baseUrl || ANTHROPIC_COMPATIBLE_DEFAULTS.baseUrl).trim().replace(/\/$/, "");
-      if (sanitizedBaseUrl.endsWith("/messages")) {
-        sanitizedBaseUrl = sanitizedBaseUrl.slice(0, -9); // remove /messages
-      }
+    const idPrefix =
+      nodeType === "openai-compatible"
+        ? `${OPENAI_COMPATIBLE_PREFIX}${apiTypeResult.apiType}-`
+        : nodeType === "custom-embedding"
+          ? CUSTOM_EMBEDDING_PREFIX
+          : ANTHROPIC_COMPATIBLE_PREFIX;
 
-      const node = await createProviderNode({
-        id: `${ANTHROPIC_COMPATIBLE_PREFIX}${generateId()}`,
-        type: "anthropic-compatible",
-        prefix: prefix.trim(),
-        baseUrl: sanitizedBaseUrl,
-        name: name.trim(),
-      });
-      return NextResponse.json({ node }, { status: 201 });
+    const nodePayload = {
+      id: `${idPrefix}${generateId()}`,
+      type: nodeType,
+      prefix: prefix.trim(),
+      baseUrl: resolvedBaseUrl,
+      name: name.trim(),
+    };
+
+    if (apiTypeResult.apiType !== undefined) {
+      nodePayload.apiType = apiTypeResult.apiType;
     }
 
-    return NextResponse.json({ error: "Invalid provider node type" }, { status: 400 });
+    const node = await createProviderNode(nodePayload);
+    return NextResponse.json({ node }, { status: 201 });
   } catch (error) {
     console.log("Error creating provider node:", error);
     return NextResponse.json({ error: "Failed to create provider node" }, { status: 500 });
