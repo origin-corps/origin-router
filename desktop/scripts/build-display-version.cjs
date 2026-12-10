@@ -17,9 +17,13 @@ function restore() {
   fs.writeFileSync(pkgPath, original);
 }
 
-// Only rewrite when the display version is not already valid semver.
+// Only rewrite when the display version is not already valid semver. The
+// builder-facing stand-in derives from the display major so a short release
+// (0.7) doesn't get stamped with a previous line's number.
 const semver = require(path.join(desktop, "node_modules/semver"));
-const buildVersion = semver.valid(displayVersion, true) ? displayVersion : "0.6.0";
+const buildVersion = semver.valid(displayVersion, true)
+  ? displayVersion
+  : `${(displayVersion.match(/^\d+/) || ["0"])[0]}.0.0`;
 
 try {
   if (buildVersion !== displayVersion) {

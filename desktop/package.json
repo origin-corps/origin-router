@@ -1,6 +1,6 @@
 {
   "name": "origin-router-desktop",
-  "version": "0.6",
+  "version": "0.7",
   "private": true,
   "description": "OriginRouter Desktop window",
   "main": "main.js",
@@ -10,7 +10,8 @@
   },
   "devDependencies": {
     "electron": "33.4.11",
-    "electron-builder": "25.1.8"
+    "electron-builder": "25.1.8",
+    "rcedit": "^5.0.2"
   },
   "build": {
     "appId": "ai.originlabs.originrouter.desktop",

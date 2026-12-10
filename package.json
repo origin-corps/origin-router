@@ -1,6 +1,6 @@
 {
   "name": "origin-router-app",
-  "version": "0.6",
+  "version": "0.7",
   "description": "OriginRouter web dashboard",
   "private": true,
   "scripts": {
