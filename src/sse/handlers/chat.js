@@ -23,7 +23,7 @@ import { augmentModelsWithCapacityAdapter, withCapacityAdapterStripping, getActi
 import { handleBypassRequest, synthesizeResponse } from "open-sse/utils/bypassHandler.js";
 import { LAST_RESORT_TEXT } from "open-sse/utils/lastResortText.js";
 import { HTTP_STATUS } from "open-sse/config/runtimeConfig.js";
-import { resolveRoutingPolicy } from "@/lib/routingPolicy";
+import { resolveComboLastResort, resolveRoutingPolicy } from "@/lib/routingPolicy";
 import { setMidStreamSilent } from "open-sse/utils/midStreamPolicy.js";
 import { acquireSlot, beginConnection } from "../services/inflight.js";
 import { findAlternateRoutes } from "../services/alternateRoutes.js";
@@ -201,6 +201,14 @@ export async function handleChat(request, clientRawRequest = null, options = {})
     const comboStrategies = settings.comboStrategies || {};
     const comboSpecificStrategy = comboStrategies[modelStr]?.fallbackStrategy;
     const comboStrategy = normalizeStrategy(comboSpecificStrategy || settings.comboStrategy || "fallback");
+    // Per-combo last-resort toggle (Combos page): ON passes the upstream error
+    // through as-is when nothing serves; OFF keeps the synthesized retry
+    // completion. serve() reads resilience.policy at dispatch time.
+    const comboLastResort = resolveComboLastResort(comboStrategies[modelStr]?.lastResort, policy.lastResort);
+    if (comboLastResort !== policy.lastResort) {
+      resilience.policy = { ...policy, lastResort: comboLastResort };
+      log.info("CHAT", `Combo "${modelStr}" last-resort: ${comboLastResort} (combo override)`);
+    }
     const augmentedModels = await filterAdapterModels(keyAccess, augmentModelsWithCapacityAdapter(comboModels, requiredCapabilities, settings), comboModels);
     const adapterAdded = augmentedModels.filter((m) => !comboModels.includes(m));
 

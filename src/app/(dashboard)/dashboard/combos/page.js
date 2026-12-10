@@ -104,6 +104,7 @@ export default function CombosPage() {
   const [editingCombo, setEditingCombo] = useState(null);
   const [activeProviders, setActiveProviders] = useState([]);
   const [comboStrategies, setComboStrategies] = useState({});
+  const [globalLastResort, setGlobalLastResort] = useState("respond");
   const [capacityAdapter, setCapacityAdapter] = useState(EMPTY_CAPACITY_ADAPTER);
   const [exposeAllModels, setExposeAllModels] = useState(false);
   const [originEndpointEnabled, setOriginEndpointEnabled] = useState(true);
@@ -238,6 +239,7 @@ export default function CombosPage() {
         setActiveProviders((providersData.connections || []).filter((c) => c.isActive !== false));
       }
       setComboStrategies(settingsData.comboStrategies || {});
+      setGlobalLastResort(settingsData.routingPolicy?.lastResort === "passthrough" ? "passthrough" : "respond");
       setExposeAllModels(settingsData.exposeAllModels === true);
       setOriginEndpointEnabled(settingsData.originEndpointEnabled !== false);
       const rawAdapter = settingsData.capacityAdapter || {};
@@ -415,18 +417,19 @@ export default function CombosPage() {
     });
   };
 
-  // Merge a per-combo strategy patch into settings.comboStrategies. Passing an empty
-  // patch (strategy back to default "fallback") drops the entry entirely.
+  // Merge a per-combo strategy patch into settings.comboStrategies.
   const handleSetComboStrategy = async (comboName, patch) => {
     try {
       const updated = { ...comboStrategies };
       const next = { ...(updated[comboName] || {}), ...patch };
       // Prune to keep settings clean: default fallback with no extras = no entry.
-      if (!next.fallbackStrategy || next.fallbackStrategy === "fallback") {
-        delete updated[comboName];
-      } else {
-        updated[comboName] = next;
-      }
+      // An entry carrying only extras (effort, judge, this combo's last-resort
+      // toggle) survives, but without fallbackStrategy so the global strategy
+      // still applies underneath; an invalid lastResort value is dropped.
+      if (next.lastResort !== "passthrough" && next.lastResort !== "respond") delete next.lastResort;
+      if (!next.fallbackStrategy || next.fallbackStrategy === "fallback") delete next.fallbackStrategy;
+      if (Object.keys(next).length === 0) delete updated[comboName];
+      else updated[comboName] = next;
 
       await persistComboStrategies(updated);
     } catch (error) {
@@ -675,6 +678,7 @@ export default function CombosPage() {
                   onEdit={() => setEditingCombo(combo)}
                   onDelete={() => handleDelete(combo.id)}
                   strategy={comboStrategies[combo.name] || {}}
+                  globalLastResort={globalLastResort}
                   onSetStrategy={(patch) => handleSetComboStrategy(combo.name, patch)}
                   selected={selectedIds.includes(combo.id)}
                   onToggleSelect={() => toggleSelect(combo.id)}
@@ -763,7 +767,7 @@ function getRouterModelStatus(routerModel, activeProviders) {
   return { ready: false, label: "Not configured", providerId };
 }
 
-function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], copied, onCopy, onEdit, onDelete, strategy = {}, onSetStrategy, selected = false, onToggleSelect }) {
+function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], copied, onCopy, onEdit, onDelete, strategy = {}, globalLastResort = "respond", onSetStrategy, selected = false, onToggleSelect }) {
   const [showJudgeSelect, setShowJudgeSelect] = useState(false);
   const [showRouterSelect, setShowRouterSelect] = useState(false);
   const [showPolicyModal, setShowPolicyModal] = useState(false);
@@ -925,6 +929,42 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], cop
                       onClick={() => onSetStrategy({ routerModel: "" })}
                       className="p-0.5 rounded text-text-muted hover:text-red-500 hover:bg-red-500/10 transition-colors"
                       title="Reset router to Auto"
+                    >
+                      <span className="material-symbols-outlined text-[13px]">close</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
+            {/* Per-combo last-resort: when no seat can serve this combo, either
+                the upstream error passes through as-is, or the synthesized
+                retry completion answers. Unset inherits the global setting. */}
+            {(() => {
+              const comboLastResort =
+                strategy.lastResort === "passthrough" || strategy.lastResort === "respond" ? strategy.lastResort : null;
+              const passThrough = (comboLastResort || globalLastResort) === "passthrough";
+              return (
+                <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={passThrough}
+                    aria-label="Pass upstream errors through for this combo"
+                    title="When no seat can serve this combo: ON returns the upstream error as-is; OFF answers with the retry message"
+                    onClick={() => onSetStrategy({ lastResort: passThrough ? "respond" : "passthrough" })}
+                    className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${passThrough ? "bg-primary" : "bg-black/15 dark:bg-white/15"}`}
+                  >
+                    <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${passThrough ? "left-[18px]" : "left-0.5"}`} />
+                  </button>
+                  <span className="text-[11px] font-medium text-text-muted">Pass upstream errors through</span>
+                  <span className="text-[10px] text-text-muted">
+                    {comboLastResort ? "this combo" : "global setting"} — {passThrough ? "client sees the real error" : "client sees the retry message"}
+                  </span>
+                  {comboLastResort && (
+                    <button
+                      onClick={() => onSetStrategy({ lastResort: "" })}
+                      className="p-0.5 rounded text-text-muted hover:text-red-500 hover:bg-red-500/10 transition-colors"
+                      title="Use the global setting for this combo"
                     >
                       <span className="material-symbols-outlined text-[13px]">close</span>
                     </button>
