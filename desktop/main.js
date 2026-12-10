@@ -172,10 +172,17 @@ function startBundledServer() {
   serverChild.stdout?.pipe(logStream);
   serverChild.stderr?.pipe(logStream);
   serverChild.on("error", (error) => logStream.write(`[spawn] ${error.message}\n`));
-  serverChild.on("exit", () => { serverChild = null; });
+  // Reset the started flag too: otherwise a server this app started (and
+  // later stopped or crashed) could never be started again from the
+  // server-off page's Start button.
+  serverChild.on("exit", () => { serverChild = null; startedServer = false; });
 }
 
-async function ensureServer() {
+async function ensureServer(forceStart = false) {
+  if (forceStart) {
+    startedServer = false;
+    serverChild = null;
+  }
   for (let attempt = 0; attempt < 20; attempt += 1) {
     if (await health()) return true;
     if (attempt === 0) startBundledServer();
@@ -194,6 +201,8 @@ function stopOwnedServer() {
   } catch {}
 }
 
+const START_SERVER_ONCLICK = `if(window.originRouterDesktop&&window.originRouterDesktop.startServer){window.originRouterDesktop.startServer()}else{location.href='${DASHBOARD_URL}'}`;
+
 function offlinePage() {
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OriginRouter</title><style>
   body{margin:0;background:#1a1a1a;color:#ededed;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
@@ -202,8 +211,68 @@ function offlinePage() {
   button{margin-top:18px;border:0;border-radius:10px;background:#2B7FFF;color:#fff;padding:10px 18px;font-weight:700;cursor:pointer}
   </style></head><body><div class="card"><h1>OriginRouter is starting…</h1>
   <p>The local gateway is not reachable yet. It starts with the desktop app; if this persists, make sure Node.js 18+ is installed and port 20128 is free.</p>
-  <button onclick="location.href='${DASHBOARD_URL}'">Retry</button></div></body></html>`;
+  <button onclick="${START_SERVER_ONCLICK}">Start server</button></div></body></html>`;
   return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+}
+
+// Shown instead of an unstyled black error page when the gateway stops
+// answering — at startup after the start attempts, or mid-session when the
+// server is stopped while this window is open. The health watcher below
+// swaps back to the dashboard automatically once the gateway answers again.
+function serverOffPage() {
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OriginRouter — server off</title><style>
+  body{margin:0;background:#1a1a1a;color:#ededed;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
+  .card{width:min(520px,90vw);text-align:center;padding:32px;border:1px solid #333;border-radius:16px;background:#222}
+  h1{font-size:20px;margin:0 0 8px} p{color:#9ca3af;line-height:1.6;font-size:14px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#f87171;margin-right:8px}
+  button{margin-top:18px;border:0;border-radius:10px;background:#2B7FFF;color:#fff;padding:10px 18px;font-weight:700;cursor:pointer}
+  button.secondary{background:#333;color:#ededed;margin-left:8px}
+  </style></head><body><div class="card"><h1><span class="dot"></span>OriginRouter server is off</h1>
+  <p>The local gateway at 127.0.0.1:${PORT} isn't answering. Your models, keys and settings are untouched — only the server stopped. Start it again here, or launch the OriginRouter server (CLI or tray) and this window will reconnect on its own.</p>
+  <button onclick="${START_SERVER_ONCLICK}">Start server</button><button class="secondary" onclick="location.href='${DASHBOARD_URL}'">Retry</button></div></body></html>`;
+  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+}
+
+let serverWatchTimer = null;
+let serverDownChecks = 0;
+
+function currentWindowUrl() {
+  try {
+    if (!mainWindow || mainWindow.isDestroyed()) return "";
+    return mainWindow.webContents.getURL() || "";
+  } catch {
+    return "";
+  }
+}
+
+function showServerOffPage() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (currentWindowUrl().startsWith("data:")) return;
+  mainWindow.loadURL(serverOffPage()).catch(() => {});
+}
+
+// Polls the gateway while this window exists. Two consecutive failures swap
+// a live dashboard for the server-off page (a stopped server otherwise
+// leaves a bare black error screen); the first success swaps either local
+// page back to the dashboard, so recovery needs no click.
+function startServerWatch() {
+  if (serverWatchTimer) return;
+  serverWatchTimer = setInterval(async () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const url = currentWindowUrl();
+    if (!url) return;
+    const up = await health(800);
+    if (!up) {
+      serverDownChecks += 1;
+      if (url.startsWith(ORIGIN_URL) && serverDownChecks >= 2) showServerOffPage();
+      return;
+    }
+    serverDownChecks = 0;
+    if (url.startsWith("data:")) {
+      mainWindow.loadURL(DASHBOARD_URL).catch(() => {});
+    }
+  }, 4000);
+  if (typeof serverWatchTimer.unref === "function") serverWatchTimer.unref();
 }
 
 function sendMaximizedState() {
@@ -485,6 +554,15 @@ function registerWindowControls() {
   });
   ipcMain.on("or:window-close", (event) => windowFor(event)?.close());
   ipcMain.handle("or:window-is-maximized", (event) => Boolean(windowFor(event)?.isMaximized()));
+  // Start (or restart) the bundled gateway from the starting/server-off
+  // pages, then land on the dashboard when it answers.
+  ipcMain.handle("or:start-server", async () => {
+    const ready = await ensureServer(true);
+    if (ready && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.loadURL(DASHBOARD_URL).catch(() => {});
+    }
+    return ready;
+  });
 }
 
 function createWindow() {
@@ -537,11 +615,26 @@ function createWindow() {
     shell.openExternal(url);
     return { action: "deny" };
   });
+  // A refused main-frame load (gateway stopped) otherwise renders as a bare
+  // black error page. Swap it for the server-off page; aborted loads (-3)
+  // are superseded navigations, not failures.
+  mainWindow.webContents.on("did-fail-load", (_event, errorCode, _description, validatedURL, isMainFrame) => {
+    if (errorCode === -3 || isMainFrame === false) return;
+    if (validatedURL && validatedURL.startsWith(ORIGIN_URL)) showServerOffPage();
+  });
+  mainWindow.on("closed", () => {
+    if (serverWatchTimer) {
+      clearInterval(serverWatchTimer);
+      serverWatchTimer = null;
+    }
+    serverDownChecks = 0;
+  });
 
   mainWindow.loadURL(offlinePage());
+  startServerWatch();
   ensureServer().then((ready) => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
-    mainWindow.loadURL(ready ? DASHBOARD_URL : offlinePage());
+    mainWindow.loadURL(ready ? DASHBOARD_URL : serverOffPage()).catch(() => {});
   });
 }
 
