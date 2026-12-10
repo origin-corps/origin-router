@@ -266,6 +266,13 @@ export function resolveRoutingPolicy(settings = {}) {
   };
 }
 
+// Per-combo last-resort choice (Combos page toggle). An explicit valid combo
+// value wins over the global policy; anything else inherits the global.
+export function resolveComboLastResort(comboValue, globalValue) {
+  if (comboValue === "passthrough" || comboValue === "respond") return comboValue;
+  return globalValue === "passthrough" ? "passthrough" : "respond";
+}
+
 // Upstream rejections that mean "this route cannot serve this prompt right now"
 // rather than "the request is invalid". These drive rotation; none of them is
 // ever allowed to reach the client.
