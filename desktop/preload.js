@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld("originRouterDesktop", {
   toggleMaximize: () => ipcRenderer.send("or:window-toggle-maximize"),
   close: () => ipcRenderer.send("or:window-close"),
   isMaximized: () => ipcRenderer.invoke("or:window-is-maximized"),
+  startServer: () => ipcRenderer.invoke("or:start-server"),
   onMaximizedChange: (callback) => {
     if (typeof callback !== "function") return () => {};
     const listener = (_event, value) => callback(Boolean(value));
