@@ -34,11 +34,25 @@ import {
   HYDRAFUSION_CATEGORIES,
   HYDRAFUSION_DEFAULT_EFFORT,
   HYDRAFUSION_DEFAULT_PATTERN,
+  HYDRAFUSION_DRAFT_MAX_CHARS,
+  HYDRAFUSION_JUDGE_TOOL_TURNS_MAX,
+  HYDRAFUSION_TOOL_NAME,
+  HYDRAFUSION_TOOL_RESULT_MAX_CHARS,
+  HYDRAFUSION_TOOL_SESSIONS_MAX,
   planHydraRun,
   rankHydraSeats,
   resolveHydraEffort,
 } from "../config/hydrafusion.js";
 import { injectHydraState, loadHydraState, saveHydraState } from "./hydrafusionState.js";
+import {
+  appendHydraToolTurns,
+  clipHydraText,
+  getHydraSessionPool,
+  hydraSessionsToolDefinition,
+  parseHydraToolArgs,
+  parseHydraToolCalls,
+  runHydraSessions,
+} from "./hydraSessions.js";
 import { isSeatHealthy, markSeatFailure, markSeatSuccess } from "./seatHealth.js";
 
 // Peek a 2xx combo response for real content. Returns null for non-SSE responses (leave
@@ -1198,10 +1212,16 @@ async function hydraSeatCall({ handleSingleModel, body, model, log, tag }) {
 /** Fan out, then collect usable prose. Sparse results are expected by design. */
 async function hydraPanelAnswers({ seats, body, handleSingleModel, log, tag, tier, minPanel = 2, timeoutMs = null }) {
   const budget = Math.max(5000, Number(timeoutMs) || tier.hardTimeoutMs);
+  // Sub-sessions run through the shared pool: concurrent client requests
+  // queue here with their budget intact instead of racing the upstream
+  // admission gate and expiring while waiting.
+  const pool = getHydraSessionPool();
   const calls = seats.map((model) =>
-    withTimeout(
-      hydraSeatCall({ handleSingleModel, body, model, log, tag }),
-      budget,
+    pool.run(() =>
+      withTimeout(
+        hydraSeatCall({ handleSingleModel, body, model, log, tag }),
+        budget,
+      ),
     ),
   );
   const settled = await collectPanel(calls, {
@@ -1224,7 +1244,7 @@ async function hydraPanelAnswers({ seats, body, handleSingleModel, log, tag, tie
         markSeatFailure(model, "provider unavailable", 300000);
         log.warn(tag, `${model} returned the router's no-provider notice`);
       } else if (text.trim()) {
-        answers.push({ model, text: text.trim().slice(0, 8000) });
+        answers.push({ model, text: text.trim().slice(0, HYDRAFUSION_DRAFT_MAX_CHARS) });
         markSeatSuccess(model);
       } else {
         markSeatFailure(model, "empty");
@@ -1253,7 +1273,7 @@ function buildHydraCritiquePrompt(answers) {
   ].join("\n");
 }
 
-function buildHydraFinalPrompt({ answers = [], drafts = [], critiques = [], pattern, tier }) {
+function buildHydraFinalPrompt({ answers = [], drafts = [], critiques = [], pattern, tier, withSessions = false }) {
   const blocks = [];
   if (answers.length > 0) {
     blocks.push(
@@ -1287,6 +1307,12 @@ function buildHydraFinalPrompt({ answers = [], drafts = [], critiques = [], patt
     "Write ONE authoritative final answer addressed directly to the user.",
     "Resolve every valid auditor finding, keep points the sources agree on, correct contradictions with your own reasoning, preserve unique insights that survive scrutiny, and cover blind spots the drafts missed. Do not mention the panel, the drafts, the auditors, or this process.",
     "Be complete but not padded. If the request asks for code, give the code; if it asks for a number, give the number.",
+    ...(withSessions
+      ? [
+          "",
+          `You have one tool: ${HYDRAFUSION_TOOL_NAME}. It spawns parallel model sessions on pool seats (each session is an independent model answering one prompt you write); they run concurrently and every result returns to you as a tool result. Spawn sessions when extra evidence, an alternative draft, or verification would materially improve the answer. Otherwise answer directly.`,
+        ]
+      : []),
     "",
     ...blocks,
     "",
@@ -1311,10 +1337,13 @@ async function hydraAuditAnswers({ answers, critics, body, handleSingleModel, lo
   const budget = Math.max(5000, Number(timeoutMs) || tier.hardTimeoutMs);
   const prompt = buildHydraCritiquePrompt(answers);
   const auditBody = appendUserTurn(body, prompt);
+  const pool = getHydraSessionPool();
   const calls = critics.map((model) =>
-    withTimeout(
-      hydraSeatCall({ handleSingleModel, body: auditBody, model, log, tag }),
-      budget,
+    pool.run(() =>
+      withTimeout(
+        hydraSeatCall({ handleSingleModel, body: auditBody, model, log, tag }),
+        budget,
+      ),
     ),
   );
   const settled = await collectPanel(calls, {
@@ -1338,7 +1367,7 @@ async function hydraAuditAnswers({ answers, critics, body, handleSingleModel, lo
         markSeatFailure(model, "auditor unavailable", 300000);
         log.warn(tag, `Auditor ${model} returned the router's no-provider notice`);
       } else if (text.trim()) {
-        critiques.push({ model, text: text.trim().slice(0, 8000) });
+        critiques.push({ model, text: text.trim().slice(0, HYDRAFUSION_DRAFT_MAX_CHARS) });
         markSeatSuccess(model);
       } else {
         markSeatFailure(model, "audit empty");
@@ -1390,6 +1419,162 @@ async function hydraDirectAnswer({ body, seats, handleSingleModel, log, tag, tie
   );
 }
 
+/** Wire shape the judge tool loop speaks, or null when it must not run (gemini contents). */
+function hydraToolKind(body, format) {
+  if (format === "claude") return "claude";
+  if (Array.isArray(body?.contents)) return null;
+  if (Array.isArray(body?.input)) return "responses";
+  return "openai";
+}
+
+/** Judge prose from any wire shape, including Responses output arrays. */
+function extractJudgeText(json, kind) {
+  const text = extractPanelText(json);
+  if (text.trim()) return text;
+  if (typeof json?.output_text === "string" && json.output_text.trim()) return json.output_text;
+  if (kind === "responses" && Array.isArray(json?.output)) {
+    const parts = [];
+    for (const item of json.output) {
+      for (const part of item?.content || []) {
+        if (typeof part?.text === "string") parts.push(part.text);
+      }
+    }
+    return parts.join("");
+  }
+  return text;
+}
+
+/**
+ * The judge session-tool loop. The judge runs non-streaming with the
+ * hydrafusion_manage_sessions tool; each tool round spawns independent
+ * sub-sessions through the shared pool (concurrent, failures isolated to
+ * their entry), and the judge writes the final answer once it stops
+ * calling. Returns the complete final text, never clipped, or null so the
+ * caller falls back to the strongest draft / a direct answer.
+ */
+async function runHydraJudgeWithSessions({ finalBody, judgeModel, kind, orderedSeats, workBody, tier, remaining, handleSingleModel, log, tag }) {
+  if (orderedSeats.length === 0) return null;
+  let body = { ...finalBody, stream: false, tools: [hydraSessionsToolDefinition(kind)] };
+  delete body.tool_choice;
+  let spawnSeq = 0;
+
+  const runSpawnSession = async (plan) => {
+    const left = remaining();
+    if (left < 8000) throw new Error("run budget exhausted before session start");
+    const sessionMs = Math.max(5000, Math.min(60000, left - 8000));
+    const res = await withTimeout(
+      hydraSeatCall({ handleSingleModel, body: appendUserTurn(workBody, plan.prompt), model: plan.seat, log, tag }),
+      sessionMs,
+    );
+    if (!res || res.__timeout || res.__error || !res.ok) {
+      markSeatFailure(plan.seat, res?.__timeout ? "tool session timeout" : "tool session failure");
+      throw new Error(res?.__timeout ? `${plan.seat} timed out` : `${plan.seat} failed${res?.status ? ` (status ${res.status})` : ""}`);
+    }
+    let json;
+    try {
+      json = await res.clone().json();
+    } catch {
+      markSeatFailure(plan.seat, "tool session unparseable");
+      throw new Error(`${plan.seat} returned an unparseable response`);
+    }
+    const text = extractPanelText(json);
+    if (isUnavailableText(text)) {
+      markSeatFailure(plan.seat, "provider unavailable", 300000);
+      throw new Error(`${plan.seat} returned the router's no-provider notice`);
+    }
+    if (!text.trim()) {
+      markSeatFailure(plan.seat, "tool session empty");
+      throw new Error(`${plan.seat} returned empty content`);
+    }
+    markSeatSuccess(plan.seat);
+    return clipHydraText(text.trim(), HYDRAFUSION_TOOL_RESULT_MAX_CHARS);
+  };
+
+  for (let turn = 0; turn <= HYDRAFUSION_JUDGE_TOOL_TURNS_MAX; turn += 1) {
+    const budget = remaining();
+    if (budget < 5000) {
+      log.warn(tag, "Judge session loop out of run budget — falling back");
+      return null;
+    }
+    const res = await withTimeout(
+      hydraSeatCall({ handleSingleModel, body, model: judgeModel, log, tag }),
+      budget,
+    );
+    if (!res || res.__error || res.__timeout || !res.ok) {
+      markSeatFailure(judgeModel, res?.__timeout ? "judge timeout" : "judge failure", res?.__timeout ? 120000 : undefined);
+      log.warn(tag, "Judge session turn failed — falling back");
+      return null;
+    }
+    let json;
+    try {
+      json = await res.clone().json();
+    } catch {
+      log.warn(tag, "Judge session turn unparseable — falling back");
+      return null;
+    }
+    const rawText = extractJudgeText(json, kind);
+    if (isUnavailableText(rawText)) {
+      markSeatFailure(judgeModel, "judge unavailable", 300000);
+      return null;
+    }
+    const { calls, assistantMessage } = parseHydraToolCalls(json, kind);
+    const hydraCalls = calls.filter((call) => call.name === HYDRAFUSION_TOOL_NAME);
+    if (hydraCalls.length === 0 || hydraCalls.length !== calls.length) {
+      const text = rawText.trim();
+      if (!text) return null;
+      markSeatSuccess(judgeModel);
+      return text;
+    }
+    if (turn >= HYDRAFUSION_JUDGE_TOOL_TURNS_MAX || remaining() < 10000) {
+      log.warn(tag, "Judge tool turns exhausted — falling back");
+      return null;
+    }
+
+    const entries = [];
+    for (const call of hydraCalls) {
+      const args = parseHydraToolArgs(call.args);
+      const specs = Array.isArray(args?.sessions) ? args.sessions : null;
+      if (!specs || specs.length === 0) {
+        entries.push({ id: call.id, result: { error: `${HYDRAFUSION_TOOL_NAME} needs a non-empty sessions array` } });
+        continue;
+      }
+      const planned = specs
+        .slice(0, HYDRAFUSION_TOOL_SESSIONS_MAX)
+        .filter((spec) => spec && typeof spec.prompt === "string" && spec.prompt.trim())
+        .map((spec) => {
+          const requested =
+            typeof spec.model === "string" && orderedSeats.includes(spec.model) ? spec.model : null;
+          const seat = requested || orderedSeats[spawnSeq % orderedSeats.length];
+          if (!requested) spawnSeq += 1;
+          return { seat, prompt: spec.prompt };
+        });
+      if (planned.length === 0) {
+        entries.push({ id: call.id, result: { error: "each session needs a prompt" } });
+        continue;
+      }
+      const settled = await runHydraSessions(planned, runSpawnSession);
+      entries.push({
+        id: call.id,
+        result: {
+          sessions: settled.map((entry, i) =>
+            entry.status === "fulfilled"
+              ? { index: i, model: planned[i].seat, status: "ok", text: entry.value }
+              : {
+                  index: i,
+                  model: planned[i].seat,
+                  status: "error",
+                  error: String(entry.reason?.message || entry.reason || "session failed").slice(0, 300),
+                },
+          ),
+        },
+      });
+    }
+    log.info(tag, `judge spawned sessions (turn ${turn + 1}, ${entries.length} tool call(s))`);
+    body = appendHydraToolTurns(body, kind, assistantMessage, entries);
+  }
+  return null;
+}
+
 /** Last-resort answer when the judge cannot answer before the deadline. */
 function bestHydraFallback({ answers = [], drafts = [] }) {
   const pool = [...drafts, ...answers].filter((entry) => entry?.text?.trim());
@@ -1397,7 +1582,8 @@ function bestHydraFallback({ answers = [], drafts = [] }) {
   // A draft that already carries a final marker is safer than a long musing.
   const marked = pool.filter((entry) => /FINAL:|answer\s+is|\\boxed\{/i.test(entry.text));
   const chosen = (marked.length > 0 ? marked : pool).sort((a, b) => b.text.length - a.text.length)[0];
-  return chosen.text.trim().slice(0, 12000);
+  // The fallback IS the client's answer here — never clip it.
+  return chosen.text.trim();
 }
 
 /**
@@ -1794,9 +1980,11 @@ export async function handleHydraFusionChat({
         const reserve = Math.min(30000, Math.max(8000, Math.floor(runBudgetMs * 0.25)));
         const stageMs = Math.max(6000, Math.min(60000, Math.floor(Math.max(0, left - reserve) / stagesLeft)));
         const stageBody = appendUserTurn(workBody, buildHydraDraftPrompt(drafts, i));
-        const res = await withTimeout(
-          hydraSeatCall({ handleSingleModel, body: stageBody, model, log, tag }),
-          stageMs,
+        const res = await getHydraSessionPool().run(() =>
+          withTimeout(
+            hydraSeatCall({ handleSingleModel, body: stageBody, model, log, tag }),
+            stageMs,
+          ),
         );
         if (!res || res.__timeout || res.__error || !res.ok) {
           markSeatFailure(model, res?.__timeout ? "stage timeout" : "stage failure");
@@ -1810,7 +1998,7 @@ export async function handleHydraFusionChat({
             markSeatFailure(model, "provider unavailable", 300000);
             log.warn(tag, `stage ${i + 1} (${model}) returned the no-provider notice`);
           } else if (text.trim()) {
-            drafts.push({ model, text: text.trim().slice(0, 8000) });
+            drafts.push({ model, text: text.trim().slice(0, HYDRAFUSION_DRAFT_MAX_CHARS) });
             markSeatSuccess(model);
             log.info(tag, `stage ${i + 1} (${model}) ok (${text.length} chars)`);
           } else {
@@ -1849,54 +2037,98 @@ export async function handleHydraFusionChat({
     panel: answers.length > 0 ? answers : drafts,
   };
 
-  // The final judge always streams and keeps tools. If it cannot answer at all,
-  // fall back to a cold direct call so the client still gets a usable response.
+  // The final judge writes the answer. Where the wire shape supports it the
+  // judge runs with the session tool so it can spawn parallel evidence
+  // sessions; its text is complete and re-emitted in the client's format.
+  // Gemini-contents bodies keep the legacy streaming one-shot judge. Either
+  // way, a judge that cannot answer falls back to the strongest draft or a
+  // cold direct call.
+  const toolKind = hydraToolKind(body, format);
   const finalPrompt = buildHydraFinalPrompt({
     answers,
     drafts,
     critiques,
     pattern: plan.pattern,
     tier,
+    withSessions: toolKind !== null,
   });
   const finalBody = appendUserTurn(withHydraEffort(stateBody, tier), finalPrompt);
-  const judgeMs = Math.max(5000, Math.min(90000, remaining()));
-  let finalRes = await withTimeout(
-    hydraSeatCall({ handleSingleModel, body: finalBody, model: plan.judge, log, tag }),
-    judgeMs,
-  );
 
-  // A streaming judge cannot be inspected without consuming the stream; a
-  // non-streaming judge is checked so the router's no-provider notice never
-  // reaches the client as if it were a model answer.
-  if (finalRes && finalRes.ok && body?.stream !== true) {
-    try {
-      const json = await finalRes.clone().json();
-      if (isUnavailableText(extractPanelText(json))) {
-        markSeatFailure(plan.judge, "judge unavailable", 300000);
-        finalRes = { __error: new Error("judge unavailable") };
-      }
-    } catch {
-      /* leave non-JSON responses alone */
-    }
-  }
-
+  let judgeText = null;
   let fallbackText = "";
-  if (!finalRes || finalRes.__error || finalRes.__timeout || !finalRes.ok) {
-    if (finalRes?.__timeout) markSeatFailure(plan.judge, "judge timeout", 120000);
-    fallbackText = bestHydraFallback({ answers, drafts });
-    if (!fallbackText) {
-      log.warn(tag, "Final judge failed — using a cold direct answer");
-      finalRes = await hydraDirectAnswer({
-        body: stateBody,
-        seats: [plan.judge, ...plan.seats.filter((m) => m !== plan.judge)],
-        handleSingleModel,
-        log,
-        tag,
-        tier,
-        timeoutMs: Math.max(10000, remaining()),
-      });
-    } else {
-      log.warn(tag, "Final judge failed — returning the strongest draft");
+  let finalRes = null;
+
+  if (toolKind) {
+    judgeText = await runHydraJudgeWithSessions({
+      finalBody,
+      judgeModel: plan.judge,
+      kind: toolKind,
+      // Spawned sessions never land on the judge itself: a session on the
+      // judge seat would burn a judge turn mid-loop.
+      orderedSeats: plan.seats.filter((m) => m !== plan.judge),
+      workBody,
+      tier,
+      remaining,
+      handleSingleModel,
+      log,
+      tag,
+    });
+    if (!judgeText) {
+      fallbackText = bestHydraFallback({ answers, drafts });
+      if (!fallbackText) {
+        log.warn(tag, "Final judge failed — using a cold direct answer");
+        finalRes = await hydraDirectAnswer({
+          body: stateBody,
+          seats: [plan.judge, ...plan.seats.filter((m) => m !== plan.judge)],
+          handleSingleModel,
+          log,
+          tag,
+          tier,
+          timeoutMs: Math.max(10000, remaining()),
+        });
+      } else {
+        log.warn(tag, "Final judge failed — returning the strongest draft");
+      }
+    }
+  } else {
+    const judgeMs = Math.max(5000, remaining());
+    finalRes = await withTimeout(
+      hydraSeatCall({ handleSingleModel, body: finalBody, model: plan.judge, log, tag }),
+      judgeMs,
+    );
+
+    // A streaming judge cannot be inspected without consuming the stream; a
+    // non-streaming judge is checked so the router's no-provider notice never
+    // reaches the client as if it were a model answer.
+    if (finalRes && finalRes.ok && body?.stream !== true) {
+      try {
+        const json = await finalRes.clone().json();
+        if (isUnavailableText(extractPanelText(json))) {
+          markSeatFailure(plan.judge, "judge unavailable", 300000);
+          finalRes = { __error: new Error("judge unavailable") };
+        }
+      } catch {
+        /* leave non-JSON responses alone */
+      }
+    }
+
+    if (!finalRes || finalRes.__error || finalRes.__timeout || !finalRes.ok) {
+      if (finalRes?.__timeout) markSeatFailure(plan.judge, "judge timeout", 120000);
+      fallbackText = bestHydraFallback({ answers, drafts });
+      if (!fallbackText) {
+        log.warn(tag, "Final judge failed — using a cold direct answer");
+        finalRes = await hydraDirectAnswer({
+          body: stateBody,
+          seats: [plan.judge, ...plan.seats.filter((m) => m !== plan.judge)],
+          handleSingleModel,
+          log,
+          tag,
+          tier,
+          timeoutMs: Math.max(10000, remaining()),
+        });
+      } else {
+        log.warn(tag, "Final judge failed — returning the strongest draft");
+      }
     }
   }
 
@@ -1911,6 +2143,7 @@ export async function handleHydraFusionChat({
     relay,
   });
 
+  if (judgeText) return hydraTextResponse(judgeText, body, format);
   if (fallbackText) return hydraTextResponse(fallbackText, body, format);
   return finalRes;
 }

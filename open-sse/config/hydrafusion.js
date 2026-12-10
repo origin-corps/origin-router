@@ -17,6 +17,30 @@ export const HYDRAFUSION_DEFAULT_EFFORT = "high";
 export const HYDRAFUSION_DEFAULT_PATTERN = "auto";
 
 /**
+ * Continuous-concurrency and anti-truncation bounds (judge session tool).
+ *
+ * - DRAFT_MAX_CHARS: how much of one panel/audit/stage answer the judge may
+ *   see. Was 8,000 inline — long code answers silently lost their tail before
+ *   the judge ever read them. 32,000 keeps a full panel inside a sane prompt
+ *   while no longer cutting real answers.
+ * - SESSION_CONCURRENCY_DEFAULT: sub-sessions (panel seats, auditors, judge
+ *   tool spawns) running at once across ALL concurrent client requests.
+ *   The pool queues instead of rejecting, so three simultaneous requests
+ *   keep making progress instead of timing each other out in admission.
+ * - TOOL_SESSIONS_MAX: sessions one judge tool call may spawn in parallel.
+ * - JUDGE_TOOL_TURNS_MAX: tool rounds the judge loop may take before the
+ *   run falls back to the strongest draft / a direct answer.
+ * - TOOL_RESULT_MAX_CHARS: per-session evidence cap inside a tool result.
+ *   The FINAL judge answer itself is never clipped.
+ */
+export const HYDRAFUSION_DRAFT_MAX_CHARS = 32000;
+export const HYDRAFUSION_SESSION_CONCURRENCY_DEFAULT = 8;
+export const HYDRAFUSION_TOOL_SESSIONS_MAX = 16;
+export const HYDRAFUSION_JUDGE_TOOL_TURNS_MAX = 3;
+export const HYDRAFUSION_TOOL_RESULT_MAX_CHARS = 32000;
+export const HYDRAFUSION_TOOL_NAME = "hydrafusion_manage_sessions";
+
+/**
  * `reasoningEffort` is what the router forwards as `reasoning_effort`; the
  * provider layer clamps it to the model's real ladder. "Ultra" deliberately
  * forwards `max` — its extra quality comes from the orchestration, not from a
