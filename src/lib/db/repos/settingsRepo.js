@@ -106,7 +106,7 @@ const DEFAULT_SETTINGS = {
   skillsSource: {
     kind: "github", // github | local
     github: {
-      owner: "origin-labs-ai",
+      owner: "origin-corps",
       repo: "code",
       branch: "main",
       path: "payloads/skills",
@@ -202,7 +202,7 @@ export function mergeWithDefaults(raw) {
   const storedSkillsSource = merged.skillsSource || {};
   const storedGithub = storedSkillsSource.github || {};
   const isLegacySkillsRepo =
-    storedGithub.owner === "origin-labs-ai" &&
+    storedGithub.owner === "origin-corps" &&
     storedGithub.repo === "revolt-fusion" &&
     storedGithub.path === "skills" &&
     (!storedGithub.branch || storedGithub.branch === "main");

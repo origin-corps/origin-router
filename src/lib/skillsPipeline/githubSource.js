@@ -65,7 +65,7 @@ export const CACHE_TTL_MS = 10 * 60 * 1000;
 // payloads catalog. Mirrored in DEFAULT_SETTINGS.skillsSource (settingsRepo.js)
 // and restated here so the fetch layer stays import-light for pure tests.
 export const DEFAULT_SKILLS_SOURCE = {
-  owner: "origin-labs-ai",
+  owner: "origin-corps",
   repo: "code",
   branch: "main",
   path: "payloads/skills",

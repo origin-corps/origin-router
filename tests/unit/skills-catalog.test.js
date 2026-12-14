@@ -297,7 +297,7 @@ describe("listGithubSkills (stubbed fetch)", () => {
       return jsonResponse(FIXTURE_TREE);
     });
     const { skills, notes, sourceConfig } = await listGithubSkills({
-      source: { owner: "origin-labs-ai", repo: "revolt-fusion", branch: "main", path: "skills" },
+      source: { owner: "origin-corps", repo: "revolt-fusion", branch: "main", path: "skills" },
     });
     expect(calls).toHaveLength(2); // stale source, then the built-in one
     expect(skills.length).toBe(3);
@@ -409,7 +409,7 @@ describe("mergeWithDefaults: skillsSource", () => {
     const s = mergeWithDefaults({});
     expect(s.skillsSource).toEqual({
       kind: "github",
-      github: { owner: "origin-labs-ai", repo: "code", branch: "main", path: "payloads/skills" },
+      github: { owner: "origin-corps", repo: "code", branch: "main", path: "payloads/skills" },
     });
   });
 
@@ -422,14 +422,14 @@ describe("mergeWithDefaults: skillsSource", () => {
   it("a partial PATCH of one repo key does not lose the others (or kind)", () => {
     const s = mergeWithDefaults({ skillsSource: { github: { repo: "custom-repo" } } });
     expect(s.skillsSource.kind).toBe("github");
-    expect(s.skillsSource.github.owner).toBe("origin-labs-ai");
+    expect(s.skillsSource.github.owner).toBe("origin-corps");
     expect(s.skillsSource.github.repo).toBe("custom-repo");
     expect(s.skillsSource.github.branch).toBe("main");
   });
 
   it("migrates the dead 0.6 revolt-fusion catalog but keeps a custom repo", () => {
     const legacy = mergeWithDefaults({
-      skillsSource: { github: { owner: "origin-labs-ai", repo: "revolt-fusion", branch: "main", path: "skills" } },
+      skillsSource: { github: { owner: "origin-corps", repo: "revolt-fusion", branch: "main", path: "skills" } },
     });
     expect(legacy.skillsSource.github).toEqual(DEFAULT_SKILLS_SOURCE);
 
