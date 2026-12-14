@@ -1,7 +1,7 @@
 // Skills pipeline — imports a skills catalog into this app's skills storage,
 // with duplicate-merging.
 //
-// SOURCE (the contract): GitHub by default (origin-labs-ai/code,
+// SOURCE (the contract): GitHub by default (origin-corps/code,
 // payloads/skills) — each skill is ONE directory containing a SKILL.md whose
 // YAML-ish frontmatter (--- name: ... description: ... ---) is the entire
 // contract. The OLD local folder (C:\Users\thaku\…\code-fusion\payloads\skills)

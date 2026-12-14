@@ -3,7 +3,7 @@
 ## Recommended: Windows installers
 
 Two per-user installers ship from this repository, on the
-[releases page](https://github.com/origin-labs-ai/origin-router/releases/latest):
+[releases page](https://github.com/origin-corps/origin-router/releases/latest):
 
 | Artifact | Purpose |
 |---|---|

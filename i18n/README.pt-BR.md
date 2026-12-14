@@ -72,11 +72,11 @@ Resultado: programe sem interrupções, com custo mínimo e economia de 20% a 40
 **1. Instale (Windows / macOS / Linux):**
 
 ```powershell
-irm https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/origin-corps/origin-router/main/install.ps1 | iex
 ```
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/origin-corps/origin-router/main/install.sh | bash
 ```
 
 🎉 O painel abre em `http://localhost:20128`

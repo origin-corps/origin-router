@@ -14,11 +14,11 @@ export const APP_CONFIG = {
 // organisation and refuses to hand it back; everything the user installs, reads or
 // types is OriginRouter, and no product, package or artifact name carries the suffix.
 export const GITHUB_CONFIG = {
-  repo: "origin-labs-ai/origin-router-suite",
-  repoUrl: "https://github.com/origin-labs-ai/origin-router-suite",
-  changelogUrl: "https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/refs/heads/main/CHANGELOG.md",
-  releasesUrl: "https://github.com/origin-labs-ai/origin-router-suite/releases/latest",
-  releasesApiUrl: "https://api.github.com/repos/origin-labs-ai/origin-router-suite/releases/latest",
+  repo: "origin-corps/origin-router",
+  repoUrl: "https://github.com/origin-corps/origin-router",
+  changelogUrl: "https://raw.githubusercontent.com/origin-corps/origin-router/refs/heads/main/CHANGELOG.md",
+  releasesUrl: "https://github.com/origin-corps/origin-router/releases/latest",
+  releasesApiUrl: "https://api.github.com/repos/origin-corps/origin-router/releases/latest",
 };
 
 // Updater configuration
@@ -35,9 +35,9 @@ export const UPDATER_CONFIG = {
   // are exported because this module is bundled for the browser too, where there
   // is no process.platform to branch on - the caller picks.
   installScriptCmdPosix:
-    "curl -fsSL https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.sh | bash",
+    "curl -fsSL https://raw.githubusercontent.com/origin-corps/origin-router/main/install.sh | bash",
   installScriptCmdWin:
-    "irm https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.ps1 | iex",
+    "irm https://raw.githubusercontent.com/origin-corps/origin-router/main/install.ps1 | iex",
   releasesApiUrl: GITHUB_CONFIG.releasesApiUrl,
   shutdownCountdownSec: 3,
   exitDelayMs: 500,

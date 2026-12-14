@@ -1,5 +1,5 @@
 # OriginRouter installer (Windows)
-# Usage: irm https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.ps1 | iex
+# Usage: irm https://raw.githubusercontent.com/origin-corps/origin-router/main/install.ps1 | iex
 #
 # Installs the Windows release: OriginRouter-Setup-<version>.exe, verified
 # against the .sha256 published next to it. No package registry, no admin
@@ -18,7 +18,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Repo = "origin-labs-ai/origin-router-suite"
+$Repo = "origin-corps/origin-router"
 $Headers = @{ "User-Agent" = "OriginRouter-Installer" }
 
 function Write-Step([string]$Message) { Write-Host "==> $Message" -ForegroundColor Cyan }

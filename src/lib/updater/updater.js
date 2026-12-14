@@ -130,8 +130,8 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-const RELEASES_API = "https://api.github.com/repos/origin-labs-ai/origin-router-suite/releases/latest";
-const RELEASES_PAGE = "https://github.com/origin-labs-ai/origin-router-suite/releases/latest";
+const RELEASES_API = "https://api.github.com/repos/origin-corps/origin-router/releases/latest";
+const RELEASES_PAGE = "https://github.com/origin-corps/origin-router/releases/latest";
 // The per-user Inno build is the thing the updater installs. The desktop build
 // bundles the gateway and has its own updater, so it is not this one.
 const INSTALLER_ASSET = /^OriginRouter-Setup-.*.exe$/i;

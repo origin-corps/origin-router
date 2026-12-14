@@ -125,7 +125,7 @@ const APP_NAME = pkg.name; // Use from package.json
 // There is no package registry in the install path: the product ships as the
 // GitHub release installer and the portable zips. The update UI shows the
 // installer entry point, never an npm command.
-const INSTALL_CMD_LATEST = "https://github.com/origin-labs-ai/origin-router-suite/releases/latest";
+const INSTALL_CMD_LATEST = "https://github.com/origin-corps/origin-router/releases/latest";
 
 const DEFAULT_PORT = 20128;
 const DEFAULT_HOST = "0.0.0.0";
@@ -585,7 +585,7 @@ function checkForUpdate() {
 
     const installInfo = updater.readInstallInfo();
     if (installInfo?.mode === "installer") {
-      updater.fetchLatestRelease(installInfo.updateRepo || "origin-labs-ai/origin-router-suite")
+      updater.fetchLatestRelease(installInfo.updateRepo || "origin-corps/origin-router")
         .then((release) => {
           if (updater.isNewer(release.version, pkg.version)) {
             pendingInstallerUpdate = release;

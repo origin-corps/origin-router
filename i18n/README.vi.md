@@ -68,11 +68,11 @@ Kết quả: Không bao giờ ngừng code, chi phí tối thiểu + tiết ki�
 **1. Cài đặt (Windows / macOS / Linux):**
 
 ```powershell
-irm https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/origin-corps/origin-router/main/install.ps1 | iex
 ```
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/origin-corps/origin-router/main/install.sh | bash
 ```
 
 🎉 Bảng điều khiển (Dashboard) sẽ tự động mở tại `http://localhost:20128`

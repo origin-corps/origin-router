@@ -68,7 +68,7 @@ worked on one machine.
   The `or` / `originrouter` **commands**, the `Programs\OriginRouter` install folders and
   the `AppId` GUIDs are unchanged on purpose: renaming those would orphan an existing
   install's `PATH` shims, autostart entry and upgrade path.
-- **Repository slug**: stays `origin-router`. `origin-labs-ai/origin-router` was
+- **Repository slug**: stays `origin-router`. `origin-corps/origin-router` was
   requested and GitHub refused it — `name has been retired and cannot be reused` — because
   the shorter name had been used before. Everything user-facing says OriginRouter; only the
   git URL carries the suffix.
@@ -136,7 +136,7 @@ getting it publishable:
 
 ## v0.5.114 — release home moved to this repository
 
-**Why:** `origin-labs-ai/originrouter` no longer resolves (`git ls-remote` → repository not
+**Why:** `origin-corps/originrouter` no longer resolves (`git ls-remote` → repository not
 found), and seven places in the app still pointed at it: the dashboard GitHub/changelog
 URLs, the CLI updater's default repo, the `install.json` marker written by
 `scripts/package-cli.mjs`, the desktop app's Issues/Releases links, both Inno `AppURL`

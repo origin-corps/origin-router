@@ -8,7 +8,7 @@
 
 #define AppName "OriginRouter"
 #define AppPublisher "Origin Labs AI"
-#define AppURL "https://github.com/origin-labs-ai/origin-router-suite"
+#define AppURL "https://github.com/origin-corps/origin-router"
 #define AppExe "originrouter.cmd"
 #define SourceDir "..\dist\win"
 
@@ -137,8 +137,8 @@ begin
       installer updates - so the marker is rewritten here. }
     Marker := ExpandConstant('{app}\install.json');
     SaveStringToFile(Marker,
-      '{"mode":"installer","name":"@origin-labs-ai/origin-router","version":"' + '{#AppVersion}' +
-      '","updateRepo":"origin-labs-ai/origin-router-suite"}', False);
+      '{"mode":"installer","name":"@origin-corps/origin-router","version":"' + '{#AppVersion}' +
+      '","updateRepo":"origin-corps/origin-router"}', False);
 
     CleanUserPath;
   end;

@@ -3,7 +3,7 @@ name: release
 # Publishes every downloadable asset from CI, on the release tag:
 #   OriginRouter-Setup-<v>.exe            gateway + dashboard installer (Inno)
 #   OriginRouter-Desktop-Setup-<v>.exe    desktop window installer (Inno, bundles the gateway)
-#   origin-router-<v>.tgz                  CLI launcher package (npm identity: @origin-labs-ai/origin-router)
+#   origin-router-<v>.tgz                  CLI launcher package (npm identity: @origin-corps/origin-router)
 #   OriginRouter-win-portable.zip         Windows portable bundle
 #   OriginRouter-mac-portable.zip         macOS portable bundle
 #   OriginRouter-linux-portable.zip       Linux portable bundle

@@ -114,7 +114,7 @@ fs.writeFileSync(path.join(outDir, "install.json"), JSON.stringify({
   mode: "portable",
   name: pkg.name,
   version: pkg.version,
-  updateRepo: "origin-labs-ai/origin-router-suite",
+  updateRepo: "origin-corps/origin-router",
 }, null, 2));
 
 if (platform === "win") {

@@ -236,7 +236,7 @@ export const DOCS_CONFIG = {
   title: "OriginRouter Documentation",
   description: "Local AI routing gateway - one endpoint in front of every provider, combo and fallback you configure",
   logo: "OriginRouter",
-  appUrl: "https://github.com/origin-labs-ai/origin-router-suite",
-  githubUrl: "https://github.com/origin-labs-ai/origin-router-suite",
+  appUrl: "https://github.com/origin-corps/origin-router",
+  githubUrl: "https://github.com/origin-corps/origin-router",
   navigation: getNavigation(DEFAULT_LANG)
 };

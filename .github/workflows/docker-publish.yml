@@ -27,7 +27,7 @@ concurrency:
   queue: max
 
 env:
-  DOCKERHUB_IMAGE: origin-labs-ai/origin-router
+  DOCKERHUB_IMAGE: origin-corps/origin-router
 
 jobs:
   prepare:
@@ -61,7 +61,7 @@ jobs:
           # repository slug is "origin-router-suite" because GitHub retired the
           # shorter name for this organisation, but the image has always been
           # documented as origin-router.
-          GHCR_IMAGE_NAME: origin-labs-ai/origin-router
+          GHCR_IMAGE_NAME: origin-corps/origin-router
           # Presence, not the repository name, decides this now: a hard-coded "is this
           # upstream's repo" check left the fork building a Docker Hub image it could
           # never push, and a red job every release. No credentials -> GHCR only.

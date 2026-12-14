@@ -34,7 +34,7 @@ export const metadata = {
     title: "OriginRouter - one endpoint for every AI provider",
     description:
       "Route across 90+ providers, fall back before an error reaches your code, and cut 60-90% of tool-output tokens. Local-first, one port, MIT.",
-    url: "https://github.com/origin-labs-ai/origin-router-suite",
+    url: "https://github.com/origin-corps/origin-router",
     siteName: "OriginRouter",
     images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "OriginRouter dashboard" }],
     type: "website",

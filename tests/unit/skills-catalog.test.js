@@ -253,7 +253,7 @@ describe("listGithubSkills (stubbed fetch)", () => {
     expect(url.protocol).toBe("https:");
     expect(url.hostname).toBe("api.github.com");
     // Subtree request: branch:path — not the whole mono-repo tree.
-    expect(decodeURIComponent(url.pathname)).toBe("/repos/origin-labs-ai/fixture-a/git/trees/main:payloads/skills");
+    expect(decodeURIComponent(url.pathname)).toBe("/repos/origin-corps/fixture-a/git/trees/main:payloads/skills");
     expect(url.searchParams.get("recursive")).toBe("1");
     expect(calls[0].init.headers["User-Agent"]).toContain("origin-router");
     expect(calls[0].init.headers.Authorization).toBeUndefined();

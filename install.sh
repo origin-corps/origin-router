@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # OriginRouter installer (macOS / Linux)
-# Usage: curl -fsSL https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.sh | bash
+# Usage: curl -fsSL https://raw.githubusercontent.com/origin-corps/origin-router/main/install.sh | bash
 #
 # Installs the portable build from the release, verified against the .sha256
 # published next to it. No package registry and no admin rights.
 
 set -euo pipefail
 
-REPO="origin-labs-ai/origin-router-suite"
+REPO="origin-corps/origin-router"
 API="https://api.github.com/repos/${REPO}/releases/latest"
 
 echo "==> Installing OriginRouter"

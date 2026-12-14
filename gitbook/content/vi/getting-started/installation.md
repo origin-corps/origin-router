@@ -34,7 +34,7 @@ npm --version
 Cài OriginRouter toàn cục để dùng ở bất kỳ đâu:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/origin-corps/origin-router/main/install.sh | bash
 ```
 
 **Khởi động OriginRouter:**
@@ -56,7 +56,7 @@ Cài trong project cụ thể:
 docker run -d --name origin-router \
   -p 20128:20128 \
   -v "$HOME/.or:/app/data" -e DATA_DIR=/app/data \
-  ghcr.io/origin-labs-ai/origin-router:latest
+  ghcr.io/origin-corps/origin-router:latest
 ```
 
 **Open the dashboard:**
@@ -283,7 +283,7 @@ echo 'export PATH=~/.npm-global/bin:$PATH' >> ~/.bashrc
 source ~/.bashrc
 
 # Then install again
-curl -fsSL https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/origin-corps/origin-router/main/install.sh | bash
 ```
 
 ### Node.js Phiên bản quá cũ
@@ -372,7 +372,7 @@ pm2 save
 ### Phát triển cục bộ
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/origin-corps/origin-router/main/install.sh | bash
 originrouter
 ```
 
@@ -382,7 +382,7 @@ originrouter
 
 ```bash
 # Install
-curl -fsSL https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/origin-corps/origin-router/main/install.sh | bash
 
 # Configure
 export JWT_SECRET="your-secure-secret"

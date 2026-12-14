@@ -10,7 +10,7 @@
 //
 // Sources (the pack is ALWAYS ours — no third-party repo is ever contacted):
 //   { kind: "local",  dir }                              — development/testing
-//   { kind: "github", repo: "origin-labs-ai/revolt-fusion" } — release assets
+//   { kind: "github", repo: "origin-corps/revolt-fusion" } — release assets
 //
 // Security posture (Mimosa rules, enforced here):
 //   - Outbound requests: https only, host-validated against a fixed allowlist,
@@ -354,7 +354,7 @@ export async function fusionStatus() {
     tier: fusion.tier || "daily",
     features: Array.isArray(fusion.features) ? fusion.features : [],
     packs,
-    source: fusion.source || { kind: "github", repo: "origin-labs-ai/revolt-fusion" },
+    source: fusion.source || { kind: "github", repo: "origin-corps/revolt-fusion" },
   };
 }
 

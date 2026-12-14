@@ -4,7 +4,7 @@
 // (C:\Users\thaku\…\code-fusion\payloads\skills). That path exists on exactly
 // one machine, so every other install showed "not found" and an empty catalog.
 // This module reads the SAME catalog shape from the GitHub repo instead
-// (origin-labs-ai/code, payloads/skills): one directory per skill, each with a
+// (origin-corps/code, payloads/skills): one directory per skill, each with a
 // SKILL.md. The local source stays available as an explicit opt-in.
 //
 // HOUSE RULES (the repo's, and the reason behind each):
@@ -71,7 +71,7 @@ export const DEFAULT_SKILLS_SOURCE = {
   path: "payloads/skills",
 };
 
-// The 0.6 catalog pointed at origin-labs-ai/revolt-fusion/skills — a repo
+// The 0.6 catalog pointed at origin-corps/revolt-fusion/skills — a repo
 // that does not exist (404). A configured source that 404s falls back to this
 // known-good catalog once, with a note, so an old settings row self-heals
 // instead of leaving the page empty.

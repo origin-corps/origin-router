@@ -24,7 +24,7 @@ import { CARD_PREVIEW_CHARS } from "@/lib/skillsPipeline/preview.js";
 // 2. CATALOG (?source=github|local): the skill list the redesigned page's
 //    card grid renders.
 //      ?source=github  → catalog from the settings-configured GitHub repo
-//                        (DEFAULT: origin-labs-ai/code@main, payloads/skills/),
+//                        (DEFAULT: origin-corps/code@main, payloads/skills/),
 //                        one api.github.com subtree tree call, 10-min in-memory
 //                        cache. A configured source that 404s retries the
 //                        built-in catalog once and says so in notes[].

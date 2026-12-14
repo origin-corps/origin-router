@@ -9,7 +9,7 @@ OriginRouterを5分で起動し、AIリクエストをインテリジェント�
 ### 1. インストール
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/origin-corps/origin-router/main/install.sh | bash
 ```
 
 **要件:** Node.js 20+ ([インストール詳細](getting-started/installation.md))

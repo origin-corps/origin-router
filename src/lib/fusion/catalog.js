@@ -12,7 +12,7 @@
 //     categories), MHHRSM (everything) — and the loader hydrates exactly those
 //     categories into <DATA_DIR>/fusion-modules/, verified and fail-open.
 //   - No third-party repo is ever touched at runtime: the pack source is ours
-//     (origin-labs-ai/revolt-fusion) or a local directory for development.
+//     (origin-corps/revolt-fusion) or a local directory for development.
 //
 // This file is pure data + helpers — no I/O, no imports. Everything else in
 // the fusion system reads the shape from here.

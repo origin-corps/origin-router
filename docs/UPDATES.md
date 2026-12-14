@@ -9,14 +9,14 @@ The installer build carries `install.json` next to `cli.js`:
   "mode": "installer",
   "name": "origin-router",
   "version": "0.5.115",
-  "updateRepo": "origin-labs-ai/origin-router"
+  "updateRepo": "origin-corps/origin-router"
 }
 ```
 
 At startup the launcher asks that repository's release feed:
 
 ```text
-https://api.github.com/repos/origin-labs-ai/origin-router/releases/latest
+https://api.github.com/repos/origin-corps/origin-router/releases/latest
 ```
 
 When `tag_name` is newer than the installed version and the release carries

@@ -72,11 +72,11 @@ Result: Never stop coding, minimal cost + 20-40% token savings via RTK
 **1. Installez-le (Windows / macOS / Linux) :**
 
 ```powershell
-irm https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/origin-corps/origin-router/main/install.ps1 | iex
 ```
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/origin-corps/origin-router/main/install.sh | bash
 ```
 
 🎉 Le tableau de bord s'ouvre sur `http://localhost:20128`

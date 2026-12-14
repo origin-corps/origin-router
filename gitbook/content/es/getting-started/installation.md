@@ -34,7 +34,7 @@ npm --version
 Instala OriginRouter globalmente para usar desde cualquier lugar:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/origin-corps/origin-router/main/install.sh | bash
 ```
 
 **Iniciar OriginRouter:**
@@ -56,7 +56,7 @@ Instala en un proyecto específico:
 docker run -d --name origin-router \
   -p 20128:20128 \
   -v "$HOME/.or:/app/data" -e DATA_DIR=/app/data \
-  ghcr.io/origin-labs-ai/origin-router:latest
+  ghcr.io/origin-corps/origin-router:latest
 ```
 
 **Open the dashboard:**
@@ -283,7 +283,7 @@ echo 'export PATH=~/.npm-global/bin:$PATH' >> ~/.bashrc
 source ~/.bashrc
 
 # Luego instalar nuevamente
-curl -fsSL https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/origin-corps/origin-router/main/install.sh | bash
 ```
 
 ### Versión de Node.js muy antigua
@@ -372,7 +372,7 @@ pm2 save
 ### Desarrollo local
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/origin-corps/origin-router/main/install.sh | bash
 originrouter
 ```
 
@@ -382,7 +382,7 @@ originrouter
 
 ```bash
 # Instalar
-curl -fsSL https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/origin-corps/origin-router/main/install.sh | bash
 
 # Configurar
 export JWT_SECRET="your-secure-secret"

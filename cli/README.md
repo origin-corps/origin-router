@@ -4,12 +4,12 @@
 
 **Connect every AI code tool (Claude Code, Cursor, Antigravity, Copilot, Codex, Gemini, OpenCode, Cline, OpenClaw...) to 90+ AI providers & 100+ models.**
 
-[![Release](https://img.shields.io/github/v/release/origin-labs-ai/origin-router-suite?style=flat-square)](https://github.com/origin-labs-ai/origin-router-suite/releases/latest)
-[![Docker](https://img.shields.io/badge/docker-ghcr.io%2Forigin--labs--ai%2Forigin--router-2B7FFF?style=flat-square&logo=docker&logoColor=white)](https://github.com/origin-labs-ai/origin-router-suite/pkgs/container/origin-router)
-[![GHCR](https://img.shields.io/badge/GHCR-origin--labs--ai%2Forigin--router-blue?logo=github)](https://github.com/origin-labs-ai/origin-router-suite/pkgs/container/origin-router)
-[![License](https://img.shields.io/github/license/origin-labs-ai/origin-router-suite)](https://github.com/origin-labs-ai/origin-router-suite/blob/main/LICENSE)
+[![Release](https://img.shields.io/github/v/release/origin-corps/origin-router?style=flat-square)](https://github.com/origin-corps/origin-router/releases/latest)
+[![Docker](https://img.shields.io/badge/docker-ghcr.io%2Forigin--corps%2Forigin--router-2B7FFF?style=flat-square&logo=docker&logoColor=white)](https://github.com/origin-corps/origin-router/pkgs/container/origin-router)
+[![GHCR](https://img.shields.io/badge/GHCR-origin--corps%2Forigin--router-blue?logo=github)](https://github.com/origin-corps/origin-router/pkgs/container/origin-router)
+[![License](https://img.shields.io/github/license/origin-corps/origin-router)](https://github.com/origin-corps/origin-router/blob/main/LICENSE)
 
-[🌐 Website](https://originrouter.com) • [📖 Full Docs](https://github.com/origin-labs-ai/origin-router-suite)
+[🌐 Website](https://originrouter.com) • [📖 Full Docs](https://github.com/origin-corps/origin-router)
 
 ---
 
@@ -39,12 +39,12 @@
 
 ```powershell
 # Windows
-irm https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/origin-corps/origin-router/main/install.ps1 | iex
 ```
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/origin-labs-ai/origin-router-suite/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/origin-corps/origin-router/main/install.sh | bash
 ```
 
 Either one installs the launcher as `originrouter` (or `or`) and starts the gateway.
@@ -54,10 +54,10 @@ Either one installs the launcher as `originrouter` (or `or`) and starts the gate
 ```bash
 docker run -d --name origin-router -p 20128:20128 \
   -v "$HOME/.or:/app/data" -e DATA_DIR=/app/data \
-  ghcr.io/origin-labs-ai/origin-router:latest
+  ghcr.io/origin-corps/origin-router:latest
 ```
 
-Published images: [GHCR](https://github.com/origin-labs-ai/origin-router-suite/pkgs/container/origin-router) (multi-platform amd64/arm64).
+Published images: [GHCR](https://github.com/origin-corps/origin-router/pkgs/container/origin-router) (multi-platform amd64/arm64).
 
 🎉 Dashboard opens at `http://localhost:20128`
 
@@ -202,8 +202,8 @@ Any tool supporting OpenAI/Claude-compatible API works.
 
 Full docs, advanced setup, video tutorials & development guide:
 
-- **GitHub**: https://github.com/origin-labs-ai/origin-router-suite
-- **Full README**: https://github.com/origin-labs-ai/origin-router-suite/blob/master/README.md
+- **GitHub**: https://github.com/origin-corps/origin-router
+- **Full README**: https://github.com/origin-corps/origin-router/blob/master/README.md
 - **Website**: https://originrouter.com
 
 ---

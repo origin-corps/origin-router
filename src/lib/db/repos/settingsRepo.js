@@ -14,7 +14,7 @@ const DEFAULT_SETTINGS = {
     tier: "daily", // daily | pro | monster
     features: [], // resolved category ids (see src/lib/fusion/catalog.js)
     packs: {}, // packId → { version, installedAt, features, dir }
-    source: { kind: "github", repo: "origin-labs-ai/revolt-fusion" }, // or { kind: "local", dir }
+    source: { kind: "github", repo: "origin-corps/revolt-fusion" }, // or { kind: "local", dir }
   },
   cloudEnabled: false,
   tunnelEnabled: false,
@@ -102,7 +102,7 @@ const DEFAULT_SETTINGS = {
   // fetched from — same shape as the payloads folder on disk (one dir per
   // skill, each with a SKILL.md), so both sources render through one card grid.
   // The catalog itself lives in the `code` mono-repo; the old 0.6 default
-  // pointed at origin-labs-ai/revolt-fusion/skills, which does not exist (404).
+  // pointed at origin-corps/revolt-fusion/skills, which does not exist (404).
   skillsSource: {
     kind: "github", // github | local
     github: {
@@ -195,7 +195,7 @@ export function mergeWithDefaults(raw) {
   // a partial PATCH of just `kind` must not lose owner/repo/branch/path (and
   // vice versa) — same drill as fusion.source above.
   //
-  // 0.6 shipped origin-labs-ai/revolt-fusion@main · skills/ as the catalog.
+  // 0.6 shipped origin-corps/revolt-fusion@main · skills/ as the catalog.
   // That repo does not exist (404), so the exact legacy signature is treated
   // as "never configured" and resolves to the code mono-repo instead. An
   // explicit kind: "local" is untouched — only the dead repo block migrates.

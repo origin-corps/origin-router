@@ -1,15 +1,15 @@
 {
-  "name": "@origin-labs-ai/origin-router",
+  "name": "@origin-corps/origin-router",
   "version": "0.7",
   "description": "OriginRouter CLI - start and manage the OriginRouter server",
-  "homepage": "https://github.com/origin-labs-ai/origin-router#readme",
+  "homepage": "https://github.com/origin-corps/origin-router#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/origin-labs-ai/origin-router.git",
+    "url": "git+https://github.com/origin-corps/origin-router.git",
     "directory": "cli"
   },
   "bugs": {
-    "url": "https://github.com/origin-labs-ai/origin-router/issues"
+    "url": "https://github.com/origin-corps/origin-router/issues"
   },
   "bin": {
     "originrouter": "cli.js",

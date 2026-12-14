@@ -67,7 +67,7 @@ const html = `<!doctype html>
         <div class="chip"><b>4</b> combo strategies</div>
         <div class="chip"><b>Local-first</b>, one port</div>
       </div>
-      <div class="foot"><b>origin-labs-ai/origin-router-suite</b> &nbsp;·&nbsp; MIT</div>
+      <div class="foot"><b>origin-corps/origin-router</b> &nbsp;·&nbsp; MIT</div>
     </div>
     <div class="right">
       ${shotData ? `<div class="shot"><img src="data:image/png;base64,${shotData}" alt="dashboard" /></div>` : ""}
