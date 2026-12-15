@@ -12,6 +12,13 @@ name: release
 # detached Ed25519 signature (<asset>.sig) from scripts/sign-release.mjs; the
 # matching public key is committed as release-signing.pub. Without the secret
 # the release still publishes, with a loud warning and no .sig files.
+# Authenticode is the Windows-native layer on top: when the
+# WINDOWS_CODESIGN_PFX secret (base64 PFX) is set, the desktop build signs the
+# app exe (afterPack hook) and the windows legs sign both Inno installers
+# with signtool + timestamp, verifying the chain before checksums are taken.
+# Without it the installers ship unsigned and Smart App Control blocks them;
+# a self-signed certificate does not change that — the PFX must chain to a
+# trusted CA (Sectigo/DigiCert OV/EV, or Azure Trusted Signing).
 #
 # Every Windows asset also ships in a native ARM64 build, and the portable
 # bundles ship per architecture:
@@ -87,6 +94,26 @@ jobs:
             throw "expected a $env:EXPECTED_ARCH runner, got $actual (PROCESSOR_ARCHITECTURE=$env:PROCESSOR_ARCHITECTURE)"
           }
           Write-Host "runner arch: $actual"
+
+      - name: Prepare Authenticode certificate (when configured)
+        id: codesign
+        shell: pwsh
+        env:
+          # Base64-encoded PFX of a trusted-CA code-signing certificate.
+          # Absent secret = unsigned installers + loud warning (Smart App
+          # Control will block them; that is a deliberate, visible state,
+          # never a silent one).
+          CODESIGN_PFX_B64: ${{ secrets.WINDOWS_CODESIGN_PFX }}
+        run: |
+          if (-not $env:CODESIGN_PFX_B64) {
+            Write-Warning "no WINDOWS_CODESIGN_PFX secret - installers will ship WITHOUT Authenticode signatures (Smart App Control will block them)"
+            "pfx=" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 0
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CODESIGN_PFX_B64))
+          "pfx=$pfx" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Authenticode certificate staged at $pfx"
 
       - name: Resolve version
         id: ver
@@ -291,9 +318,42 @@ jobs:
           # version so a tag like 0.7-hotfix names the desktop installer too
           # instead of silently shipping the package.json version.
           OR_DISPLAY_VERSION: ${{ steps.ver.outputs.version }}
+          # Authenticode for the app exe itself (afterPack hook signs it
+          # after the icon/version stamps). Empty when no cert is configured.
+          OR_CODESIGN_PFX: ${{ steps.codesign.outputs.pfx }}
+          OR_CODESIGN_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_PASSWORD }}
         run: |
           npm install --no-audit --no-fund --prefix desktop
           npm run dist:win --prefix desktop
+
+      - name: Authenticode-sign installers (when configured)
+        shell: pwsh
+        env:
+          CODESIGN_PFX: ${{ steps.codesign.outputs.pfx }}
+          CODESIGN_PASSWORD: ${{ secrets.WINDOWS_CODESIGN_PASSWORD }}
+        run: |
+          # Sign BEFORE the Checksums step so every .sha256 (and the Ed25519
+          # .sig over it) is taken over the final signed bytes. Verification
+          # with /pa fails the leg if the chain does not resolve to a trusted
+          # root — a self-signed cert therefore cannot slip through labelled
+          # as Authenticode-clean.
+          if (-not $env:CODESIGN_PFX) {
+            Write-Warning "no Authenticode certificate configured - installers ship unsigned (Smart App Control will block them)"
+            exit 0
+          }
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\10.0*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $signtool) { throw "signtool not found on this runner" }
+          $timestamp = "http://timestamp.digicert.com"
+          Get-ChildItem "dist\installer" -Filter *.exe | ForEach-Object {
+            $signArgs = @("sign", "/fd", "SHA256", "/f", $env:CODESIGN_PFX)
+            if ($env:CODESIGN_PASSWORD) { $signArgs += @("/p", $env:CODESIGN_PASSWORD) }
+            $signArgs += @("/tr", $timestamp, "/td", "SHA256", $_.FullName)
+            & $signtool @signArgs
+            if ($LASTEXITCODE -ne 0) { throw "Authenticode signing failed for $($_.Name)" }
+            & $signtool verify /pa /v $_.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Authenticode verification failed for $($_.Name) - certificate chain is not trusted" }
+            Write-Host "authenticode-signed $($_.Name)"
+          }
 
       - name: CLI launcher tarball
         # The tarball is architecture-neutral JavaScript and identical from

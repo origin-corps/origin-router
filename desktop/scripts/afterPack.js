@@ -51,6 +51,47 @@ function findRcedit(arch) {
   return null;
 }
 
+// Locate signtool.exe from the Windows SDK installs (the hosted runners do
+// not reliably put it on PATH). Newest SDK wins; plain "signtool" is the
+// last resort.
+function findSigntool() {
+  const explicit = process.env.SIGNTOOL_PATH;
+  if (explicit && fs.existsSync(explicit)) return explicit;
+  const kitsRoot = "C:\\Program Files (x86)\\Windows Kits\\10\\bin";
+  try {
+    const builds = fs.readdirSync(kitsRoot)
+      .filter((entry) => /^10\.0\./.test(entry))
+      .sort()
+      .reverse();
+    for (const build of builds) {
+      const candidate = path.join(kitsRoot, build, "x64", "signtool.exe");
+      if (fs.existsSync(candidate)) return candidate;
+    }
+  } catch {}
+  return "signtool";
+}
+
+// Optional Authenticode signing, release CI only. When OR_CODESIGN_PFX
+// points at a trusted-CA code-signing certificate (PFX), sign the app exe
+// here — after rcedit has finished editing it, because any later change
+// invalidates the signature — so the installed exe itself is signed, not
+// just the Inno installer around it. Without the env vars this is a no-op
+// and local builds stay unsigned. A self-signed cert would embed a
+// signature Windows still distrusts; Smart App Control needs a chain to a
+// trusted root, which is why the certificate comes from a GitHub secret
+// (WINDOWS_CODESIGN_PFX) that only a CA-issued cert should ever fill.
+function signWithAuthenticode(exePath) {
+  const pfx = process.env.OR_CODESIGN_PFX;
+  if (!pfx) return;
+  const signtool = findSigntool();
+  const timestampUrl = process.env.OR_CODESIGN_TIMESTAMP || "http://timestamp.digicert.com";
+  const args = ["sign", "/fd", "SHA256", "/f", pfx];
+  if (process.env.OR_CODESIGN_PASSWORD) args.push("/p", process.env.OR_CODESIGN_PASSWORD);
+  args.push("/tr", timestampUrl, "/td", "SHA256", exePath);
+  execFileSync(signtool, args, { windowsHide: true, stdio: "inherit" });
+  console.log(`[afterPack] Authenticode-signed ${path.basename(exePath)}`);
+}
+
 module.exports = async function afterPack(context) {
   // electron-builder exposes the target as electronPlatformName; the
   // packager's platform object does not carry a usable name in every
@@ -89,4 +130,8 @@ module.exports = async function afterPack(context) {
     "--set-version-string", "LegalCopyright", "Origin Corps",
   ], { windowsHide: true, stdio: "inherit" });
   console.log(`[afterPack] embedded Origin icon into ${exeName}`);
+
+  // Must run after every edit above (icon + version strings): Authenticode
+  // signs the final bytes, so rcedit after this would silently break it.
+  signWithAuthenticode(exePath);
 };
