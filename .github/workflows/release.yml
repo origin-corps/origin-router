@@ -8,6 +8,10 @@ name: release
 #   OriginRouter-mac-portable.zip         macOS portable bundle (arm64 runner; see the -mac-arm64 name)
 #   OriginRouter-linux-portable.zip       Linux x64 portable bundle
 # plus a .sha256 next to every binary and an aggregate checksums.sha256.
+# When the RELEASE_SIGNING_KEY secret is set, every shipped file also gets a
+# detached Ed25519 signature (<asset>.sig) from scripts/sign-release.mjs; the
+# matching public key is committed as release-signing.pub. Without the secret
+# the release still publishes, with a loud warning and no .sig files.
 #
 # Every Windows asset also ships in a native ARM64 build, and the portable
 # bundles ship per architecture:
@@ -60,6 +64,11 @@ jobs:
     # packaging step is legitimately slow on Windows: the first runs of this
     # job needed over an hour for it.
     timeout-minutes: 180
+    env:
+      # Private Ed25519 release-signing key (PKCS8 PEM). Only ever in CI:
+      # the public half is committed as release-signing.pub, this half lives
+      # solely in this secret and signs every asset before upload.
+      RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -329,15 +338,36 @@ jobs:
           # collide there.
           $lines | Set-Content (Join-Path "dist\installer" "checksums-$env:EXPECTED_ARCH.sha256") -Encoding ascii
 
+      - name: Sign release assets (detached Ed25519)
+        shell: pwsh
+        run: |
+          # Every shipped file — installers, tarball, portable zips, the
+          # .sha256 sidecars and the aggregate checksums — gets a detached
+          # Ed25519 signature (<asset>.sig) over its exact bytes. The public
+          # key lives in the repo as release-signing.pub; verification is
+          # scripts/verify-release-signature.mjs (or OpenSSL pkeyutl).
+          if (-not $env:RELEASE_SIGNING_KEY) {
+            Write-Warning "RELEASE_SIGNING_KEY secret is not set - publishing UNSIGNED assets"
+            exit 0
+          }
+          $files = @()
+          $files += Get-ChildItem "dist\installer" -File | Select-Object -ExpandProperty FullName
+          $files += Get-ChildItem "dist\portable" -File | Select-Object -ExpandProperty FullName
+          node scripts/sign-release.mjs @files
+          if ($LASTEXITCODE -ne 0) { throw "signing failed with exit code $LASTEXITCODE" }
+          Get-ChildItem "dist\installer", "dist\portable" -File -Filter *.sig | ForEach-Object { Write-Host "signed $($_.Name)" }
+
       - uses: actions/upload-artifact@v4
         with:
           name: OriginRouter-windows-${{ matrix.arch }}
           path: |
             dist/installer/*.exe
             dist/installer/*.sha256
+            dist/installer/*.sig
             dist/installer/*.tgz
             dist/portable/*.zip
             dist/portable/*.sha256
+            dist/portable/*.sig
           if-no-files-found: error
 
   portable:
@@ -364,6 +394,9 @@ jobs:
             platform: linux
             arch: arm64
             zip: OriginRouter-linux-arm64-portable.zip
+    env:
+      # Same Ed25519 signing secret as the windows legs (see there).
+      RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -417,12 +450,20 @@ jobs:
           if [ -n "${{ matrix.legacy_zip }}" ]; then
             sha256sum "${{ matrix.legacy_zip }}" > "${{ matrix.legacy_zip }}.sha256"
           fi
+      - name: Sign release assets (detached Ed25519)
+        run: |
+          if [ -z "${RELEASE_SIGNING_KEY:-}" ]; then
+            echo "::warning::RELEASE_SIGNING_KEY secret is not set - publishing UNSIGNED assets"
+            exit 0
+          fi
+          node scripts/sign-release.mjs dist/portable/*
       - uses: actions/upload-artifact@v4
         with:
           name: OriginRouter-${{ matrix.platform }}-${{ matrix.arch }}
           path: |
             dist/portable/*.zip
             dist/portable/*.sha256
+            dist/portable/*.sig
           if-no-files-found: warn
 
   release:
