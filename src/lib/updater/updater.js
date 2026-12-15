@@ -83,10 +83,15 @@ server.on("error", (e) => {
   persistStatus();
 });
 
-server.listen(port, "127.0.0.1", () => {
-  persistStatus();
-  waitForAppExit().then(runInstall);
-});
+// Only the standalone process (spawned by appUpdater.js as `node updater.js`)
+// starts listening; requiring the module (unit tests) must stay side-effect
+// free beyond the log/update directories created above.
+if (require.main === module) {
+  server.listen(port, "127.0.0.1", () => {
+    persistStatus();
+    waitForAppExit().then(runInstall);
+  });
+}
 
 // Check if app port is still being listened on (= app server still alive)
 function isAppPortBusy() {
@@ -136,6 +141,23 @@ const RELEASES_PAGE = "https://github.com/origin-corps/origin-router/releases/la
 // bundles the gateway and has its own updater, so it is not this one.
 const INSTALLER_ASSET = /^OriginRouter-Setup-.*.exe$/i;
 
+// The release carries the gateway installer in two architectures: the legacy
+// x64 name (OriginRouter-Setup-<v>.exe) and the arm64 name
+// (OriginRouter-Setup-<v>-win-arm64.exe). An x64 install must never be handed
+// the arm64 installer (its ArchitecturesAllowed=arm64 gate rejects x64
+// Windows outright), while an arm64 install prefers the native build and
+// only falls back to the legacy x64 name (which Windows runs emulated) when
+// a release predates the arm64 asset.
+const ARM64_INSTALLER_ASSET = /-win-arm64\.exe$/i;
+
+function pickInstallerAsset(assets, arch = process.arch) {
+  const candidates = (assets || []).filter((a) => a && INSTALLER_ASSET.test(a.name));
+  const arm64 = candidates.find((a) => ARM64_INSTALLER_ASSET.test(a.name));
+  const legacy = candidates.find((a) => !ARM64_INSTALLER_ASSET.test(a.name));
+  if (arch === "arm64") return arm64 || legacy || null;
+  return legacy || null;
+}
+
 async function fetchRelease() {
   const res = await fetch(RELEASES_API, {
     headers: { Accept: "application/vnd.github+json", "User-Agent": "originrouter-updater" },
@@ -184,8 +206,8 @@ async function runInstall() {
   try {
     pushLog("[updater] reading the release feed");
     const release = await fetchRelease();
-    const installer = (release.assets || []).find((a) => INSTALLER_ASSET.test(a.name));
-    if (!installer) throw new Error("no OriginRouter-Setup-*.exe asset in the latest release");
+    const installer = pickInstallerAsset(release.assets);
+    if (!installer) throw new Error("no OriginRouter-Setup-*.exe asset for this architecture in the latest release");
 
     const destination = path.join(updateDir, installer.name);
     pushLog(`[updater] downloading ${installer.name} (${Math.round((installer.size || 0) / 1048576)} MB)`);
@@ -295,3 +317,9 @@ function finalize(success, exitCode, error) {
     process.exit(success ? 0 : 1);
   }, lingerMs);
 }
+
+// Exported for unit tests (tests/unit/updater-installer-asset.test.js). Kept
+// at the end of the file: the asset regexes above are consts, and referencing
+// them next to the server bootstrap at the top would hit the temporal dead
+// zone before their declarations execute.
+module.exports = { pickInstallerAsset, INSTALLER_ASSET, ARM64_INSTALLER_ASSET };

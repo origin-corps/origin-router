@@ -9,21 +9,43 @@ const { execFileSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
-function findRcedit() {
+// electron-builder's afterPack context carries the target arch as a number
+// (1 = ia32, 3 = x64, 4 = arm64); fall back to the output directory name,
+// which is win-unpacked for x64 and win-arm64-unpacked for arm64.
+function targetArch(context) {
+  if (context.arch === 4) return "arm64";
+  if (context.arch === 3) return "x64";
+  const outDir = String(context.appOutDir || "");
+  if (outDir.includes("arm64")) return "arm64";
+  return "x64";
+}
+
+function findRcedit(arch) {
   const explicit = process.env.RCEDIT_PATH;
   if (explicit && fs.existsSync(explicit)) return explicit;
 
   // The hermetic source: the `rcedit` devDependency ships the same binary
   // per-platform, so CI (fresh runner, empty electron-builder cache) always
-  // finds it. The cache below is only a local-build fallback.
-  const bundled = path.join(__dirname, "..", "node_modules", "rcedit", "bin", "rcedit-x64.exe");
-  if (fs.existsSync(bundled)) return bundled;
+  // finds it. Prefer the rcedit built for the target architecture when the
+  // package ships one; the x64 binary still edits an arm64 exe (and runs
+  // under emulation on an arm64 runner), so it stays the fallback. The
+  // electron-builder cache below is only a local-build fallback.
+  const binDir = path.join(__dirname, "..", "node_modules", "rcedit", "bin");
+  const names = arch === "arm64"
+    ? ["rcedit-arm64.exe", "rcedit-x64.exe"]
+    : ["rcedit-x64.exe"];
+  for (const name of names) {
+    const bundled = path.join(binDir, name);
+    if (fs.existsSync(bundled)) return bundled;
+  }
 
   const cache = path.join(process.env.LOCALAPPDATA || "", "electron-builder", "Cache", "winCodeSign");
   try {
     for (const entry of fs.readdirSync(cache)) {
-      const candidate = path.join(cache, entry, "rcedit-x64.exe");
-      if (fs.existsSync(candidate)) return candidate;
+      for (const name of names) {
+        const candidate = path.join(cache, entry, name);
+        if (fs.existsSync(candidate)) return candidate;
+      }
     }
   } catch {}
   return null;
@@ -43,13 +65,14 @@ module.exports = async function afterPack(context) {
     return;
   }
 
-  const rcedit = findRcedit();
+  const arch = targetArch(context);
+  const rcedit = findRcedit(arch);
   if (!rcedit) {
     // Fail the build instead of silently shipping the default Electron
     // icon — that silent skip is exactly how CI assets ended up branded
     // with Electron's logo instead of the Origin mark.
     throw new Error(
-      "[afterPack] rcedit-x64.exe not found (checked RCEDIT_PATH, the rcedit devDependency and the electron-builder cache); refusing to ship an exe with the default Electron icon. Run `npm install --prefix desktop` first.",
+      `[afterPack] no rcedit binary for ${arch} found (checked RCEDIT_PATH, the rcedit devDependency and the electron-builder cache); refusing to ship an exe with the default Electron icon. Run \`npm install --prefix desktop\` first.`,
     );
   }
 

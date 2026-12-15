@@ -4,10 +4,34 @@
 ; unpacks the app (no NSIS): this script is the single installer format used by
 ; both products, so the same silent Inno path installs, updates and uninstalls
 ; the gateway and the window app.
+;
+; Build: ISCC.exe installer\origin-router-desktop.iss /DAppVersion=<version>
+;        /DArch=<x64|arm64>  (desktop/scripts/desktop-installer.cjs passes both)
+; The x64 build keeps the legacy asset name
+; OriginRouter-Desktop-Setup-<v>.exe; the arm64 build appends -win-arm64.
+; electron-builder unpacks an arm64 build to desktop\dist\win-arm64-unpacked
+; (the x64 build keeps the historical win-unpacked name).
+#ifndef Arch
+  #define Arch "x64"
+#endif
+
+#ifndef SourceDir
+  #if Arch == "arm64"
+    #define SourceDir "..\desktop\dist\win-arm64-unpacked"
+  #else
+    #define SourceDir "..\desktop\dist\win-unpacked"
+  #endif
+#endif
+
+#if Arch == "arm64"
+  #define ArchSuffix "-win-arm64"
+#else
+  #define ArchSuffix ""
+#endif
+
 #define AppName "OriginRouter Desktop"
 #define AppPublisher "Origin Labs AI"
 #define AppURL "https://github.com/origin-corps/origin-router"
-#define SourceDir "..\desktop\dist\win-unpacked"
 
 [Setup]
 AppId={{7E2C5A41-9B7D-4F0C-8E3A-51D6C4B0A9F2}
@@ -24,13 +48,17 @@ PrivilegesRequired=lowest
 CloseApplications=force
 RestartApplications=no
 OutputDir=..\dist\installer
-OutputBaseFilename=OriginRouter-Desktop-Setup-{#AppVersion}
+OutputBaseFilename=OriginRouter-Desktop-Setup-{#AppVersion}{#ArchSuffix}
 SetupIconFile=..\desktop\assets\icon.ico
 UninstallDisplayIcon={app}\OriginRouter Desktop.exe
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+#if Arch == "arm64"
+ArchitecturesAllowed=arm64
+#else
 ArchitecturesAllowed=x64compatible
+#endif
 LicenseFile=..\LICENSE
 MinVersion=10.0
 

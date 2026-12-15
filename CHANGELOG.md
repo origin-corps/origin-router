@@ -1,3 +1,8 @@
+# Unreleased
+
+## Added
+- **Native ARM64 installers for every variant, on every OS.** Windows now ships `OriginRouter-Setup-<v>-win-arm64.exe`, `OriginRouter-Desktop-Setup-<v>-win-arm64.exe` and `OriginRouter-win-arm64-portable.zip` next to the x64 assets (whose names are unchanged); Linux gains `OriginRouter-linux-arm64-portable.zip`; and the macOS portable — already built on an ARM runner — is also published as `OriginRouter-mac-arm64-portable.zip` so its architecture is visible in the name. Each release leg now asserts the runner's real architecture before building, so a runner-label drift fails the release instead of mislabelling an asset. `install.ps1` (`-Arch` override added) and `install.sh` detect the machine's architecture and download the matching build, and the silent updater picks the installer for its own architecture — an x64 install can never be handed the arm64 installer, whose architecture gate would reject it. The CLI tarball is architecture-neutral JavaScript (its native dependency is installed at runtime on the user's machine) and the Docker image was already multi-arch, so neither changes.
+
 # 0.7 (2026-12-10)
 
 ## Added

@@ -1,13 +1,28 @@
 name: release
 
 # Publishes every downloadable asset from CI, on the release tag:
-#   OriginRouter-Setup-<v>.exe            gateway + dashboard installer (Inno)
-#   OriginRouter-Desktop-Setup-<v>.exe    desktop window installer (Inno, bundles the gateway)
+#   OriginRouter-Setup-<v>.exe            gateway + dashboard installer, Windows x64 (Inno)
+#   OriginRouter-Desktop-Setup-<v>.exe    desktop window installer, Windows x64 (Inno, bundles the gateway)
 #   origin-router-<v>.tgz                  CLI launcher package (npm identity: @origin-corps/origin-router)
-#   OriginRouter-win-portable.zip         Windows portable bundle
-#   OriginRouter-mac-portable.zip         macOS portable bundle
-#   OriginRouter-linux-portable.zip       Linux portable bundle
+#   OriginRouter-win-portable.zip         Windows x64 portable bundle
+#   OriginRouter-mac-portable.zip         macOS portable bundle (arm64 runner; see the -mac-arm64 name)
+#   OriginRouter-linux-portable.zip       Linux x64 portable bundle
 # plus a .sha256 next to every binary and an aggregate checksums.sha256.
+#
+# Every Windows asset also ships in a native ARM64 build, and the portable
+# bundles ship per architecture:
+#   OriginRouter-Setup-<v>-win-arm64.exe           Windows ARM64 gateway installer
+#   OriginRouter-Desktop-Setup-<v>-win-arm64.exe   Windows ARM64 desktop installer
+#   OriginRouter-win-arm64-portable.zip            Windows ARM64 portable bundle
+#   OriginRouter-mac-arm64-portable.zip            macOS ARM64 portable bundle (same bytes as the legacy name)
+#   OriginRouter-linux-arm64-portable.zip          Linux ARM64 portable bundle
+# The unsuffixed names stay the x64 builds so existing installs, install.ps1
+# and the silent updater keep resolving the same assets they always did.
+# Each matrix leg asserts the runner's real architecture before building,
+# so a runner-label change fails the release instead of mislabelling an
+# asset. The CLI tarball is architecture-neutral JavaScript (its one native
+# dependency is lazy-installed at runtime on the user's machine), so only
+# the x64 leg packs it.
 #
 # Tags may be full semver (v0.6.0 / 0.6.0) or the exact short version (0.6).
 # The tag wins over package.json when it looks like a version, so a short
@@ -26,8 +41,21 @@ permissions:
 
 jobs:
   windows:
-    name: build (windows installers + cli tarball)
-    runs-on: windows-latest
+    name: build (windows ${{ matrix.arch }} installers + cli tarball)
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # x64 keeps the legacy asset names (OriginRouter-Setup-<v>.exe and
+          # friends) that existing installs and install.ps1 resolve today.
+          - arch: x64
+            runner: windows-latest
+          # ARM64 gets the -win-arm64 suffixed names. The leg builds on a
+          # native ARM runner so the Next.js standalone output and the
+          # dependency tree are packaged for the architecture they ship to.
+          - arch: arm64
+            runner: windows-11-arm
     # A stuck job must die instead of burning a runner for hours, but the
     # packaging step is legitimately slow on Windows: the first runs of this
     # job needed over an hour for it.
@@ -37,6 +65,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Assert runner architecture
+        shell: pwsh
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          # PROCESSOR_ARCHITEW6432 catches an emulated process on Windows
+          # ARM, where PROCESSOR_ARCHITECTURE alone can report x86/AMD64.
+          $actual = if ("$env:PROCESSOR_ARCHITECTURE" -ieq "ARM64" -or "$env:PROCESSOR_ARCHITEW6432" -ieq "ARM64") { "arm64" } else { "x64" }
+          if ($actual -ne $env:EXPECTED_ARCH) {
+            throw "expected a $env:EXPECTED_ARCH runner, got $actual (PROCESSOR_ARCHITECTURE=$env:PROCESSOR_ARCHITECTURE)"
+          }
+          Write-Host "runner arch: $actual"
 
       - name: Resolve version
         id: ver
@@ -121,7 +162,7 @@ jobs:
           subst W: "$env:GITHUB_WORKSPACE"
           try {
             Push-Location W:\
-            node scripts/package-cli.mjs --platform=win --skip-deps
+            node scripts/package-cli.mjs --platform=win --arch=${{ matrix.arch }} --skip-deps
             # The exit code used to be swallowed by the finally block below,
             # which is how a packaging step that died halfway still looked
             # green. A failed copy must fail the job.
@@ -197,12 +238,17 @@ jobs:
       - name: Portable win zip (beta)
         # The portable zip is the no-installer build: unzip it anywhere and run
         # originrouter.cmd. It asks once whether to live in the system tray,
-        # because there is no installer task to ask.
+        # because there is no installer task to ask. The x64 leg keeps the
+        # legacy name; the arm64 leg ships OriginRouter-win-arm64-portable.zip.
         shell: pwsh
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
         run: |
           $out = "dist\portable"
           New-Item -ItemType Directory -Force -Path $out | Out-Null
-          $zip = Join-Path $out "OriginRouter-win-portable.zip"
+          $suffix = if ($env:EXPECTED_ARCH -eq "arm64") { "-win-arm64" } else { "" }
+          $zipName = "OriginRouter-win$suffix-portable.zip"
+          $zip = Join-Path $out $zipName
           $sevenZip = Join-Path ${env:ProgramFiles} "7-Zip\7z.exe"
           if (Test-Path $sevenZip) {
             # -mx=3 and -mmt=on: the maximum compression spent half an hour on
@@ -214,7 +260,7 @@ jobs:
           }
           if (-not (Test-Path $zip)) { throw "the portable zip was not created" }
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-          "$hash  OriginRouter-win-portable.zip" | Set-Content "$zip.sha256" -Encoding ascii
+          "$hash  $zipName" | Set-Content "$zip.sha256" -Encoding ascii
           Write-Host "portable zip: $([math]::Round((Get-Item $zip).Length/1MB,1)) MB"
 
       - name: Gateway installer (Inno Setup 6)
@@ -222,15 +268,21 @@ jobs:
         run: |
           choco install innosetup --no-progress -y
           $version = "${{ steps.ver.outputs.version }}"
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "installer\origin-router.iss" "/DAppVersion=$version"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "installer\origin-router.iss" "/DAppVersion=$version" "/DArch=${{ matrix.arch }}"
 
       - name: Desktop installer (electron-builder unpacked dir, then Inno Setup 6)
         shell: pwsh
+        env:
+          OR_ARCH: ${{ matrix.arch }}
         run: |
           npm install --no-audit --no-fund --prefix desktop
           npm run dist:win --prefix desktop
 
       - name: CLI launcher tarball
+        # The tarball is architecture-neutral JavaScript and identical from
+        # either leg; pack it once (x64) so the release never carries two
+        # copies fighting over one name.
+        if: matrix.arch == 'x64'
         # Must be packed from inside cli/: `npm pack --prefix cli` reads the root
         # package.json instead and produces a tarball of the entire repository.
         working-directory: cli
@@ -246,13 +298,16 @@ jobs:
 
       - name: Checksums
         shell: pwsh
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
         run: |
           $version = "${{ steps.ver.outputs.version }}"
+          $suffix = if ($env:EXPECTED_ARCH -eq "arm64") { "-win-arm64" } else { "" }
           $names = @(
-            "OriginRouter-Setup-$version.exe",
-            "OriginRouter-Desktop-Setup-$version.exe",
-            "origin-router-$version.tgz"
+            "OriginRouter-Setup-$version$suffix.exe",
+            "OriginRouter-Desktop-Setup-$version$suffix.exe"
           )
+          if ($env:EXPECTED_ARCH -eq "x64") { $names += "origin-router-$version.tgz" }
           $lines = @()
           foreach ($name in $names) {
             $file = Join-Path "dist\installer" $name
@@ -261,11 +316,14 @@ jobs:
             "$hash  $name" | Set-Content "$file.sha256" -Encoding ascii
             $lines += "$((Get-FileHash $file -Algorithm SHA256).Hash.ToUpper())  $name"
           }
-          $lines | Set-Content (Join-Path "dist\installer" "checksums.sha256") -Encoding ascii
+          # Per-architecture aggregate name: both legs upload to the same
+          # release, and two files both called checksums.sha256 would
+          # collide there.
+          $lines | Set-Content (Join-Path "dist\installer" "checksums-$env:EXPECTED_ARCH.sha256") -Encoding ascii
 
       - uses: actions/upload-artifact@v4
         with:
-          name: OriginRouter-windows
+          name: OriginRouter-windows-${{ matrix.arch }}
           path: |
             dist/installer/*.exe
             dist/installer/*.sha256
@@ -275,21 +333,53 @@ jobs:
           if-no-files-found: error
 
   portable:
-    name: build (${{ matrix.os }})
+    name: build (${{ matrix.os }} / ${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
+          # macos-latest is an ARM64 runner today, so the mac portable has
+          # silently been arm64 all along. Ship it under the legacy name
+          # (install.sh versions already in the wild resolve that name) and
+          # under the explicit -mac-arm64 name, same bytes.
           - os: macos-latest
             platform: mac
+            arch: arm64
+            zip: OriginRouter-mac-arm64-portable.zip
+            legacy_zip: OriginRouter-mac-portable.zip
           - os: ubuntu-latest
             platform: linux
+            arch: x64
+            zip: OriginRouter-linux-portable.zip
+          - os: ubuntu-24.04-arm
+            platform: linux
+            arch: arm64
+            zip: OriginRouter-linux-arm64-portable.zip
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Assert runner architecture
+        run: |
+          # Fail loud instead of mislabelling the asset if a runner label
+          # ever stops meaning the architecture this leg claims.
+          actual="$(uname -m)"
+          case "${{ matrix.arch }}" in
+            arm64)
+              case "$actual" in
+                arm64|aarch64) ;;
+                *) echo "expected an arm64 runner, got $actual" >&2; exit 1 ;;
+              esac
+              ;;
+            x64)
+              if [ "$actual" != "x86_64" ]; then
+                echo "expected an x86_64 runner, got $actual" >&2; exit 1
+              fi
+              ;;
+          esac
+          echo "runner arch: $actual"
       - name: Install app deps
         run: npm install --no-audit --no-fund
       - name: Install CLI deps
@@ -301,21 +391,27 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
       - name: Package portable folder
-        run: node scripts/package-cli.mjs --platform=${{ matrix.platform }}
+        run: node scripts/package-cli.mjs --platform=${{ matrix.platform }} --arch=${{ matrix.arch }}
       - name: Zip portable folder
         # The portable zip is the beta channel: unzip it anywhere and run the
         # launcher. It asks once whether to live in the system tray, because
         # there is no installer task to ask.
         run: |
           mkdir -p dist/portable
-          cd dist/${{ matrix.platform }} && zip -r ../portable/OriginRouter-${{ matrix.platform }}-portable.zip .
+          cd dist/${{ matrix.platform }} && zip -r "../portable/${{ matrix.zip }}" .
+      - name: Publish the legacy mac name alongside the explicit arm64 one
+        if: ${{ matrix.legacy_zip }}
+        run: cp "dist/portable/${{ matrix.zip }}" "dist/portable/${{ matrix.legacy_zip }}"
       - name: Checksum the portable zip
         run: |
           cd dist/portable
-          sha256sum OriginRouter-${{ matrix.platform }}-portable.zip > OriginRouter-${{ matrix.platform }}-portable.zip.sha256
+          sha256sum "${{ matrix.zip }}" > "${{ matrix.zip }}.sha256"
+          if [ -n "${{ matrix.legacy_zip }}" ]; then
+            sha256sum "${{ matrix.legacy_zip }}" > "${{ matrix.legacy_zip }}.sha256"
+          fi
       - uses: actions/upload-artifact@v4
         with:
-          name: OriginRouter-${{ matrix.platform }}
+          name: OriginRouter-${{ matrix.platform }}-${{ matrix.arch }}
           path: |
             dist/portable/*.zip
             dist/portable/*.sha256
