@@ -25,7 +25,7 @@
 #endif
 
 #define AppName "OriginRouter"
-#define AppPublisher "Origin Labs AI"
+#define AppPublisher "Origin Corps"
 #define AppURL "https://github.com/origin-corps/origin-router"
 #define AppExe "originrouter.cmd"
 

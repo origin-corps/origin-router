@@ -85,8 +85,8 @@ module.exports = async function afterPack(context) {
     "--set-product-version", version,
     "--set-version-string", "ProductName", "OriginRouter Desktop",
     "--set-version-string", "FileDescription", "OriginRouter Desktop",
-    "--set-version-string", "CompanyName", "Origin Labs",
-    "--set-version-string", "LegalCopyright", "Origin Labs",
+    "--set-version-string", "CompanyName", "Origin Corps",
+    "--set-version-string", "LegalCopyright", "Origin Corps",
   ], { windowsHide: true, stdio: "inherit" });
   console.log(`[afterPack] embedded Origin icon into ${exeName}`);
 };
