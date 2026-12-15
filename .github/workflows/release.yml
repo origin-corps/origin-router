@@ -84,11 +84,14 @@ jobs:
         shell: pwsh
         run: |
           # A tag push names the version; a manual dispatch builds whatever
-          # package.json says. Short releases (0.6) are first-class: the only
-          # rejected forms are non-numeric or more than three parts.
+          # package.json says. Short releases (0.6) are first-class, and a
+          # hotfix tag (0.7-hotfix) names the build too: its suffix flows
+          # into every asset name, which is what install.ps1 derives from
+          # the tag when it resolves the latest release. The only rejected
+          # forms are non-numeric or more than three parts.
           $ref = "${{ github.ref_name }}"
-          $version = if ($ref -match '^v?\d+\.\d+(\.\d+)?$') { $ref -replace '^v', '' } else { (Get-Content package.json -Raw | ConvertFrom-Json).version }
-          if (-not ($version -match '^\d+\.\d+(\.\d+)?$')) { throw "unusable version: '$version'" }
+          $version = if ($ref -match '^v?\d+\.\d+(\.\d+)?(-[0-9A-Za-z][0-9A-Za-z.-]*)?$') { $ref -replace '^v', '' } else { (Get-Content package.json -Raw | ConvertFrom-Json).version }
+          if (-not ($version -match '^\d+\.\d+(\.\d+)?(-[0-9A-Za-z][0-9A-Za-z.-]*)?$')) { throw "unusable version: '$version'" }
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           Write-Host "building version $version"
 
@@ -274,6 +277,11 @@ jobs:
         shell: pwsh
         env:
           OR_ARCH: ${{ matrix.arch }}
+          # The desktop build reads its display version from the environment,
+          # falling back to desktop/package.json. Pass the resolved release
+          # version so a tag like 0.7-hotfix names the desktop installer too
+          # instead of silently shipping the package.json version.
+          OR_DISPLAY_VERSION: ${{ steps.ver.outputs.version }}
         run: |
           npm install --no-audit --no-fund --prefix desktop
           npm run dist:win --prefix desktop
