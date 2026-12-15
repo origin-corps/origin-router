@@ -75,6 +75,18 @@ function reportFreeSpace(label) {
 
 const platformArg = process.argv.find((a) => a.startsWith("--platform="));
 const platform = platformArg ? platformArg.split("=")[1] : process.platform.replace("win32", "win").replace("darwin", "mac");
+// Target architecture of the package. CI runs this on a runner matching the
+// asset being built (windows-11-arm for win-arm64, ubuntu-24.04-arm for
+// linux-arm64, macos-latest is arm64 today), so the default is this
+// process's own arch; --arch only makes the label explicit (and recorded in
+// install.json) for cross-checks. aarch64 is accepted as an alias of arm64.
+const archArg = process.argv.find((a) => a.startsWith("--arch="));
+const archRaw = (archArg ? archArg.split("=")[1] : process.arch).toLowerCase();
+const arch = archRaw === "aarch64" ? "arm64" : archRaw;
+if (!["x64", "arm64", "ia32"].includes(arch)) {
+  console.error(`unknown --arch value "${archRaw}" - expected x64, arm64 or ia32.`);
+  process.exit(1);
+}
 // The Windows job installs the runtime dependencies into the packaged folder
 // with `npm ci --omit=dev` instead of copying them. Copying a dependency
 // tree is the one step that reliably ran the Windows job out of storage, and
@@ -114,6 +126,7 @@ fs.writeFileSync(path.join(outDir, "install.json"), JSON.stringify({
   mode: "portable",
   name: pkg.name,
   version: pkg.version,
+  arch,
   updateRepo: "origin-corps/origin-router",
 }, null, 2));
 
@@ -125,4 +138,4 @@ if (platform === "win") {
   fs.writeFileSync(path.join(outDir, "originrouter"), shim, { mode: 0o755 });
 }
 
-console.log(`packaged ${platform} -> ${outDir}`);
+console.log(`packaged ${platform}/${arch} -> ${outDir}`);

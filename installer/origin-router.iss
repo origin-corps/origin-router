@@ -1,16 +1,33 @@
 ; OriginRouter — Inno Setup 6 installer script
-; Build: ISCC.exe installer\origin-router.iss /DAppVersion=<version> (see scripts/build-installer.ps1)
+; Build: ISCC.exe installer\origin-router.iss /DAppVersion=<version> /DArch=<x64|arm64>
+;        (see scripts/build-installer.ps1)
 ; Expects a packaged CLI at dist\win\ (produced by scripts/package-cli.mjs).
+; The x64 build keeps the legacy asset name OriginRouter-Setup-<v>.exe; the
+; arm64 build appends -win-arm64 so the two can never be confused by the
+; updater or by install.ps1 on either architecture.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
+#endif
+
+#ifndef Arch
+  #define Arch "x64"
+#endif
+
+#ifndef SourceDir
+  #define SourceDir "..\dist\win"
+#endif
+
+#if Arch == "arm64"
+  #define ArchSuffix "-win-arm64"
+#else
+  #define ArchSuffix ""
 #endif
 
 #define AppName "OriginRouter"
 #define AppPublisher "Origin Labs AI"
 #define AppURL "https://github.com/origin-corps/origin-router"
 #define AppExe "originrouter.cmd"
-#define SourceDir "..\dist\win"
 
 [Setup]
 AppId={{7E2C5A41-9D33-4B7E-9F1A-2C5A419D334B}
@@ -28,13 +45,17 @@ PrivilegesRequired=lowest
 CloseApplications=force
 RestartApplications=no
 OutputDir=..\dist\installer
-OutputBaseFilename=OriginRouter-Setup-{#AppVersion}
+OutputBaseFilename=OriginRouter-Setup-{#AppVersion}{#ArchSuffix}
 SetupIconFile=..\desktop\assets\icon.ico
 UninstallDisplayIcon={app}\app\src\cli\tray\icon.ico
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+#if Arch == "arm64"
+ArchitecturesAllowed=arm64
+#else
 ArchitecturesAllowed=x64compatible
+#endif
 LicenseFile=..\LICENSE
 MinVersion=10.0
 

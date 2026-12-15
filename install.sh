@@ -13,21 +13,48 @@ API="https://api.github.com/repos/${REPO}/releases/latest"
 echo "==> Installing OriginRouter"
 
 # ── the portable build: no registry, no admin rights ──────────────────────────
+# The release ships a native build per architecture: the unsuffixed names are
+# the x64 builds, the arm64 builds carry an -arm64 suffix (on macOS the
+# unsuffixed name is also built on an ARM runner today, and the same bytes
+# are published under the explicit -mac-arm64 name). Detect this machine and
+# prefer its native asset, falling back to the unsuffixed one for releases
+# that predate the arm64 assets.
 case "$(uname -s)" in
-  Darwin) ASSET="OriginRouter-mac-portable.zip"; TARGET="$HOME/Applications/OriginRouter" ;;
-  Linux)  ASSET="OriginRouter-linux-portable.zip"; TARGET="$HOME/.local/opt/origin-router" ;;
+  Darwin) LEGACY_ASSET="OriginRouter-mac-portable.zip"; ARM64_ASSET="OriginRouter-mac-arm64-portable.zip"; TARGET="$HOME/Applications/OriginRouter" ;;
+  Linux)  LEGACY_ASSET="OriginRouter-linux-portable.zip"; ARM64_ASSET="OriginRouter-linux-arm64-portable.zip"; TARGET="$HOME/.local/opt/origin-router" ;;
   *)
     echo "This script installs on macOS and Linux. On Windows use install.ps1." >&2
     exit 1
     ;;
 esac
 
+case "$(uname -m)" in
+  arm64|aarch64) ARCH="arm64" ;;
+  *)             ARCH="x64" ;;
+esac
+if [ "$ARCH" = "arm64" ]; then
+  CANDIDATES="$ARM64_ASSET $LEGACY_ASSET"
+else
+  CANDIDATES="$LEGACY_ASSET"
+fi
+
 echo "==> Looking for the latest release"
 RELEASE_JSON="$(curl -fsSL "$API")"
-URL="$(printf '%s' "$RELEASE_JSON" | grep -o '"browser_download_url": *"[^"]*'"$ASSET"'"' | head -1 | cut -d'"' -f4)"
+ASSET=""
+URL=""
+for CANDIDATE in $CANDIDATES; do
+  URL="$(printf '%s' "$RELEASE_JSON" | grep -o '"browser_download_url": *"[^"]*'"$CANDIDATE"'"' | head -1 | cut -d'"' -f4)"
+  if [ -n "$URL" ]; then
+    ASSET="$CANDIDATE"
+    break
+  fi
+done
 if [ -z "$URL" ]; then
-  echo "No $ASSET found in the latest release." >&2
+  echo "No portable build for this platform/architecture found in the latest release." >&2
   exit 1
+fi
+if [ "$ASSET" != "$ARM64_ASSET" ] && [ "$ARCH" = "arm64" ]; then
+  echo "    No $ARM64_ASSET in this release - using $ASSET instead"
 fi
 SHA_URL="$(printf '%s' "$RELEASE_JSON" | grep -o '"browser_download_url": *"[^"]*'"$ASSET"'.sha256"' | head -1 | cut -d'"' -f4)"
 

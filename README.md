@@ -51,7 +51,7 @@ irm https://raw.githubusercontent.com/origin-corps/origin-router/main/install.ps
 - **Verifies the SHA256** of the download before it runs anything.
 - Remove it later through *Apps → Installed apps → OriginRouter*.
 
-Prefer a manual download? Grab **`OriginRouter-Setup-<version>.exe`** from the [releases page](https://github.com/origin-corps/origin-router/releases/latest).
+Prefer a manual download? Grab **`OriginRouter-Setup-<version>.exe`** (Windows x64) or **`OriginRouter-Setup-<version>-win-arm64.exe`** (Windows ARM64) from the [releases page](https://github.com/origin-corps/origin-router/releases/latest). `install.ps1` picks the build that matches your machine's architecture automatically.
 
 ### macOS / Linux — one line
 
@@ -73,9 +73,11 @@ Both scripts take flags when you run them from a file instead of the one-liner:
 
 | Platform | Asset | Run it with |
 |---|---|---|
-| Windows | `OriginRouter-win-portable.zip` | `originrouter.cmd` |
-| macOS | `OriginRouter-mac-portable.zip` | `./originrouter` |
-| Linux | `OriginRouter-linux-portable.zip` | `./originrouter` |
+| Windows (x64) | `OriginRouter-win-portable.zip` | `originrouter.cmd` |
+| Windows (ARM64) | `OriginRouter-win-arm64-portable.zip` | `originrouter.cmd` |
+| macOS | `OriginRouter-mac-portable.zip` (same bytes as `OriginRouter-mac-arm64-portable.zip`) | `./originrouter` |
+| Linux (x64) | `OriginRouter-linux-portable.zip` | `./originrouter` |
+| Linux (ARM64) | `OriginRouter-linux-arm64-portable.zip` | `./originrouter` |
 
 Unzip anywhere and run the launcher. No installer, no admin rights, no registry — and it can live on a USB stick.
 
@@ -170,7 +172,7 @@ Old installs are migrated on first start — the data folder is found, moved and
 
 | How it was installed | How it updates |
 |---|---|
-| **Installer / portable** | The launcher reads the GitHub release feed, downloads `OriginRouter-Setup-<version>.exe`, verifies the `.sha256` next to it and runs the silent Inno update. On macOS and Linux it opens the release page for the portable build. |
+| **Installer / portable** | The launcher reads the GitHub release feed, downloads the installer for this machine's architecture (`OriginRouter-Setup-<version>.exe` on x64, `OriginRouter-Setup-<version>-win-arm64.exe` on ARM64), verifies the `.sha256` next to it and runs the silent Inno update. On macOS and Linux it opens the release page for the portable build. |
 | **Docker** | `docker pull ghcr.io/origin-corps/origin-router:latest`, then restart the container |
 
 ### Command reference
@@ -368,10 +370,10 @@ The dashboard is available in **37 languages** and follows the light/dark theme 
 | **Gateway + dashboard** | The Next.js app on port 20128 — providers, combos, usage, quota, playground, CLI tools, skills, proxy pools, media providers, translator. |
 | **Built for concurrency** | Eight agents in flight by default, a queue instead of a rejection, per-credential limits, least-loaded selection, jittered failover hops, hedged starts. |
 | **CLI launcher** | `originrouter` (or `or`) — install, start, tray, update, logs, doctor. Ships with the installer and the portable zips. |
-| **Desktop app** | A native window around the gateway (`OriginRouter-Desktop-Setup-<version>.exe`), built with electron-builder and packaged with Inno Setup. |
-| **Windows installer** | `OriginRouter-Setup-<version>.exe` — the gateway, the dashboard, the tray and the uninstaller. |
+| **Desktop app** | A native window around the gateway (`OriginRouter-Desktop-Setup-<version>.exe`, plus the `-win-arm64` build for Windows ARM64), built with electron-builder and packaged with Inno Setup. |
+| **Windows installer** | `OriginRouter-Setup-<version>.exe` (x64) and `OriginRouter-Setup-<version>-win-arm64.exe` (ARM64) — the gateway, the dashboard, the tray and the uninstaller. |
 | **Docker image** | `ghcr.io/origin-corps/origin-router` for `linux/amd64` and `linux/arm64`. |
-| **Portable zips** | `OriginRouter-win-portable.zip`, `OriginRouter-mac-portable.zip`, `OriginRouter-linux-portable.zip` — no installer, no admin rights. |
+| **Portable zips** | `OriginRouter-win-portable.zip`, `OriginRouter-win-arm64-portable.zip`, `OriginRouter-mac-portable.zip` / `OriginRouter-mac-arm64-portable.zip`, `OriginRouter-linux-portable.zip`, `OriginRouter-linux-arm64-portable.zip` — no installer, no admin rights. |
 
 ---
 
