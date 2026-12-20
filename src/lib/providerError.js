@@ -1,5 +1,5 @@
 const SAFE_ERROR_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
-const SAFE_ERROR_CODE = /^[A-Za-z0-9_-]{1,64}$/;
+const SAFE_ERROR_CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
 
 /**
  * Return only stable, non-message metadata for provider error logs.
