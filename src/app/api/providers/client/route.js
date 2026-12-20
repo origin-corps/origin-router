@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getProviderConnections } from "@/lib/localDb";
 import { backfillCodexEmails } from "@/lib/oauth/providers";
 import { USAGE_APIKEY_PROVIDERS, USAGE_SUPPORTED_PROVIDERS } from "@/shared/constants/providers";
+import { toSafeProviderErrorDetails } from "@/lib/providerError";
 
 const SAFE_FIELDS = [
   "id", "provider", "authType", "name", "email", "displayName",
@@ -121,7 +122,7 @@ export async function GET(request) {
       },
     });
   } catch (error) {
-    console.log("Error fetching providers for client:", error);
+    console.error("Error fetching providers for client:", toSafeProviderErrorDetails(error));
     return NextResponse.json({ error: "Failed to fetch providers" }, { status: 500 });
   }
 }
