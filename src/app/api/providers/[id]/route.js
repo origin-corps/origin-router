@@ -6,6 +6,7 @@ import {
   deleteProviderConnection,
 } from "@/models";
 import { toProviderConnectionResponse, usesAwsCredentialForm } from "@/lib/providerConnectionResponse";
+import { toSafeProviderErrorDetails } from "@/lib/providerError";
 
 function normalizeProxyConfig(body = {}) {
   const hasAnyProxyField =
@@ -72,7 +73,7 @@ export async function GET(request, { params }) {
 
     return NextResponse.json({ connection: toProviderConnectionResponse(connection) });
   } catch (error) {
-    console.log("Error fetching connection:", error);
+    console.error("Error fetching connection:", toSafeProviderErrorDetails(error));
     return NextResponse.json({ error: "Failed to fetch connection" }, { status: 500 });
   }
 }
@@ -163,7 +164,7 @@ export async function PUT(request, { params }) {
 
     return NextResponse.json({ connection: toProviderConnectionResponse(updated) });
   } catch (error) {
-    console.log("Error updating connection:", error);
+    console.error("Error updating connection:", toSafeProviderErrorDetails(error));
     return NextResponse.json({ error: "Failed to update connection" }, { status: 500 });
   }
 }
@@ -180,7 +181,7 @@ export async function DELETE(request, { params }) {
 
     return NextResponse.json({ message: "Connection deleted successfully" });
   } catch (error) {
-    console.log("Error deleting connection:", error);
+    console.error("Error deleting connection:", toSafeProviderErrorDetails(error));
     return NextResponse.json({ error: "Failed to delete connection" }, { status: 500 });
   }
 }
