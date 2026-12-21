@@ -198,7 +198,7 @@ export async function POST(request) {
   } catch (error) {
     if (error?.code === "PROVIDER_NAME_CONFLICT") {
       return NextResponse.json(
-        { error: error.message, code: error.code, existingId: error.existingId, existingName: error.existingName },
+        { error: "A provider connection with this name already exists", code: "PROVIDER_NAME_CONFLICT", existingId: error.existingId },
         { status: 409 }
       );
     }
