@@ -30,13 +30,15 @@ describe("provider connection response credential redaction", () => {
     const oauthSecret = "oauth-client-secret-test";
     const sessionToken = "aws-session-token-test";
     const awsAccessKeyId = "AKIA_TEST_ACCESS_KEY_ID";
+    const nestedCredential = "nested-credential-object-secret";
     const connection = {
       id: "connection-3", provider: "custom", apiKey,
       providerSpecificData: {
         region: "us-east-1",
         auth: { client_secret: oauthSecret, sessionToken, awsAccessKeyId, label: "configured" },
+        credentials: { value: nestedCredential },
       },
-      lastError: `Provider rejected ${apiKey}; OAuth detail ${oauthSecret}; AWS ${sessionToken}`,
+      lastError: `Provider rejected ${apiKey}; OAuth detail ${oauthSecret}; AWS ${sessionToken}; nested ${nestedCredential}`,
     };
     const response = toProviderConnectionResponse(connection);
     const serialized = JSON.stringify(response);
@@ -44,9 +46,9 @@ describe("provider connection response credential redaction", () => {
       region: "us-east-1", auth: { label: "configured" },
     });
     expect(response.lastError).toBe(
-      "Provider rejected [REDACTED]; OAuth detail [REDACTED]; AWS [REDACTED]",
+      "Provider rejected [REDACTED]; OAuth detail [REDACTED]; AWS [REDACTED]; nested [REDACTED]",
     );
-    for (const secret of [apiKey, oauthSecret, sessionToken, awsAccessKeyId]) {
+    for (const secret of [apiKey, oauthSecret, sessionToken, awsAccessKeyId, nestedCredential]) {
       expect(serialized).not.toContain(secret);
     }
   });
