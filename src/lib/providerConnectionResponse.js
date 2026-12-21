@@ -6,14 +6,13 @@ export function usesAwsCredentialForm(provider) {
   return AI_PROVIDERS[provider]?.credentialForm === "aws";
 }
 
-function collectSecrets(value, secrets = new Set()) {
+function collectSecrets(value, secrets = new Set(), insideSensitiveField = false) {
   if (!value || typeof value !== "object") return secrets;
   for (const [key, child] of Object.entries(value)) {
-    if (SENSITIVE_FIELD.test(key)) {
-      if (typeof child === "string" && child.length > 0) secrets.add(child);
-      else if (typeof child === "number") secrets.add(String(child));
-    }
-    collectSecrets(child, secrets);
+    const isSensitive = insideSensitiveField || SENSITIVE_FIELD.test(key);
+    if (isSensitive && typeof child === "string" && child.length > 0) secrets.add(child);
+    else if (isSensitive && typeof child === "number") secrets.add(String(child));
+    collectSecrets(child, secrets, isSensitive);
   }
   return secrets;
 }
