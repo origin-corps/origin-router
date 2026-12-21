@@ -14,7 +14,7 @@ export async function POST(request, { params }) {
     const connection = await getProviderConnectionById(id);
     return NextResponse.json({
       valid: result.valid,
-      error: connection ? redactProviderConnectionValue(connection, result.error) : result.error,
+      error: connection ? redactProviderConnectionValue(connection, result.error) : "Provider test failed",
       refreshed: result.refreshed || false,
     });
   } catch (error) {
