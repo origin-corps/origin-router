@@ -10,6 +10,7 @@ import { APIKEY_PROVIDERS } from "@/shared/constants/config";
 import { AI_PROVIDERS, FREE_TIER_PROVIDERS, WEB_COOKIE_PROVIDERS, isOpenAICompatibleProvider, isAnthropicCompatibleProvider, isCustomEmbeddingProvider } from "@/shared/constants/providers";
 import { normalizeProviderId, normalizeProviderSpecificData } from "@/lib/providerNormalization";
 import { toProviderConnectionResponse } from "@/lib/providerConnectionResponse";
+import { toSafeProviderErrorDetails } from "@/lib/providerError";
 
 export const dynamic = "force-dynamic";
 
@@ -75,7 +76,7 @@ export async function GET() {
 
     return NextResponse.json({ connections: safeConnections });
   } catch (error) {
-    console.log("Error fetching providers:", error);
+    console.error("Error fetching providers:", toSafeProviderErrorDetails(error));
     return NextResponse.json({ error: "Failed to fetch providers" }, { status: 500 });
   }
 }
@@ -197,11 +198,11 @@ export async function POST(request) {
   } catch (error) {
     if (error?.code === "PROVIDER_NAME_CONFLICT") {
       return NextResponse.json(
-        { error: error.message, code: error.code, existingId: error.existingId, existingName: error.existingName },
+        { error: "A provider connection with this name already exists", code: "PROVIDER_NAME_CONFLICT", existingId: error.existingId },
         { status: 409 }
       );
     }
-    console.log("Error creating provider:", error);
+    console.error("Error creating provider:", toSafeProviderErrorDetails(error));
     return NextResponse.json({ error: "Failed to create provider" }, { status: 500 });
   }
 }

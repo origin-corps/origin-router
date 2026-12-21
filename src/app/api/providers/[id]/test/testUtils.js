@@ -1,4 +1,5 @@
 import { getProviderConnectionById, updateProviderConnection } from "@/lib/localDb";
+import { toSafeProviderErrorDetails } from "@/lib/providerError";
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
 import { testProxyUrl } from "@/lib/network/proxyTest";
 import { isOpenAICompatibleProvider, isAnthropicCompatibleProvider, AI_PROVIDERS } from "@/shared/constants/providers";
@@ -354,7 +355,7 @@ async function refreshOAuthToken(connection) {
 
     return null;
   } catch (err) {
-    console.log(`Error refreshing ${provider} token:`, err.message);
+    console.error(`Error refreshing ${provider} token:`, toSafeProviderErrorDetails(err));
     return null;
   }
 }
@@ -972,7 +973,7 @@ case "llm7": {
  */
 export async function testSingleConnection(id) {
   const connection = await getProviderConnectionById(id);
-  if (!connection) return { valid: false, error: "Connection not found", latencyMs: 0, testedAt: new Date().toISOString() };
+  if (!connection) return { valid: false, error: "Connection not found", notFound: true, latencyMs: 0, testedAt: new Date().toISOString() };
 
   const effectiveProxy = await resolveConnectionProxyConfig(connection.providerSpecificData || {});
 
@@ -985,7 +986,7 @@ export async function testSingleConnection(id) {
         lastError: proxyError,
         lastErrorAt: new Date().toISOString(),
       });
-      return { valid: false, error: proxyError, latencyMs: 0, testedAt: new Date().toISOString() };
+      return { valid: false, error: proxyError, redactionConnection: connection, latencyMs: 0, testedAt: new Date().toISOString() };
     }
   }
 
@@ -1036,5 +1037,5 @@ export async function testSingleConnection(id) {
 
   await updateProviderConnection(id, updateData);
 
-  return { valid: result.valid, error: result.error, refreshed: !!result.refreshed, latencyMs, testedAt: new Date().toISOString() };
+  return { valid: result.valid, error: result.error, refreshed: !!result.refreshed, redactionConnection: { ...connection, ...(result.newTokens || {}) }, latencyMs, testedAt: new Date().toISOString() };
 }

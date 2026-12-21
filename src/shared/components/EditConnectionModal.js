@@ -86,8 +86,8 @@ export default function EditConnectionModal({ isOpen, connection, proxyPools, on
     return undefined;
   };
 
-  // The server keeps a saved session token when this password field is blank. Other empty
-  // fields still clear their saved values so a profile can be switched to static keys.
+  // Blank write-only credential fields preserve saved secrets on the server. Profile and
+  // region remain editable, so clearing them can switch away from a saved AWS profile.
   const buildAwsSpecificData = () => ({
     profile: awsData.profile.trim(),
     region: awsData.region.trim(),
