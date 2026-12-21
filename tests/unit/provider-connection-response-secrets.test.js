@@ -29,11 +29,12 @@ describe("provider connection response credential redaction", () => {
     const apiKey = "sk-test-nested-provider-key";
     const oauthSecret = "oauth-client-secret-test";
     const sessionToken = "aws-session-token-test";
+    const awsAccessKeyId = "AKIA_TEST_ACCESS_KEY_ID";
     const connection = {
       id: "connection-3", provider: "custom", apiKey,
       providerSpecificData: {
         region: "us-east-1",
-        auth: { client_secret: oauthSecret, sessionToken, label: "configured" },
+        auth: { client_secret: oauthSecret, sessionToken, awsAccessKeyId, label: "configured" },
       },
       lastError: `Provider rejected ${apiKey}; OAuth detail ${oauthSecret}; AWS ${sessionToken}`,
     };
@@ -45,7 +46,7 @@ describe("provider connection response credential redaction", () => {
     expect(response.lastError).toBe(
       "Provider rejected [REDACTED]; OAuth detail [REDACTED]; AWS [REDACTED]",
     );
-    for (const secret of [apiKey, oauthSecret, sessionToken]) {
+    for (const secret of [apiKey, oauthSecret, sessionToken, awsAccessKeyId]) {
       expect(serialized).not.toContain(secret);
     }
   });
