@@ -1037,5 +1037,5 @@ export async function testSingleConnection(id) {
 
   await updateProviderConnection(id, updateData);
 
-  return { valid: result.valid, error: result.error, refreshed: !!result.refreshed, latencyMs, testedAt: new Date().toISOString() };
+  return { valid: result.valid, error: result.error, refreshed: !!result.refreshed, redactionConnection: { ...connection, ...(result.newTokens || {}) }, latencyMs, testedAt: new Date().toISOString() };
 }
