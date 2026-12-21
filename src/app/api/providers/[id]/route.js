@@ -91,8 +91,6 @@ export async function PUT(request, { params }) {
       isActive,
       apiKey,
       testStatus,
-      lastError,
-      lastErrorAt,
       providerSpecificData
     } = body;
 
@@ -119,8 +117,6 @@ export async function PUT(request, { params }) {
     if (isActive !== undefined) updateData.isActive = isActive;
     if (apiKey && existing.authType === "apikey") updateData.apiKey = apiKey;
     if (testStatus !== undefined) updateData.testStatus = testStatus;
-    if (lastError !== undefined) updateData.lastError = lastError;
-    if (lastErrorAt !== undefined) updateData.lastErrorAt = lastErrorAt;
 
     if (
       shouldMergeProviderSpecificData(
