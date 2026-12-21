@@ -71,4 +71,31 @@ describe("provider connection response credential redaction", () => {
     expect(redactProviderConnectionValue({ apiKey }, `Upstream rejected ${apiKey} with HTTP 401`))
       .toBe("Upstream rejected [REDACTED] with HTTP 401");
   });
+  it("preserves connection identifiers that happen to contain credential text", () => {
+    const secret = "connection-secret-fragment";
+    const response = toProviderConnectionResponse({
+      id: `id-${secret}`,
+      provider: `provider-${secret}`,
+      apiKey: secret,
+      authType: "apikey",
+      lastError: `Rejected credential ${secret}`,
+    });
+    expect(response.id).toBe(`id-${secret}`);
+    expect(response.provider).toBe(`provider-${secret}`);
+    expect(response.authType).toBe("apikey");
+    expect(response.lastError).toBe("Rejected credential [REDACTED]");
+  });
+
+  it("redacts GLM token fields from provider responses and diagnostics", () => {
+    const glmToken = "glm-test-token-value";
+    const response = toProviderConnectionResponse({
+      id: "glm-connection",
+      provider: "glm",
+      glmToken,
+      lastError: `GLM rejected ${glmToken}`,
+    });
+    expect(response).not.toHaveProperty("glmToken");
+    expect(response.lastError).toBe("GLM rejected [REDACTED]");
+  });
+
 });
