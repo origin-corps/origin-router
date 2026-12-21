@@ -12,7 +12,6 @@ function collectSecrets(value, secrets = new Set()) {
     if (SENSITIVE_FIELD.test(key)) {
       if (typeof child === "string" && child.length > 0) secrets.add(child);
       else if (typeof child === "number") secrets.add(String(child));
-      continue;
     }
     collectSecrets(child, secrets);
   }
