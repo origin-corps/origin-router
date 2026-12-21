@@ -130,15 +130,20 @@ export async function PUT(request, { params }) {
       const isAwsCredential = usesAwsCredentialForm(existing.provider);
       // The edit form cannot read the stored token back. An empty password field means
       // keep the saved credential; null explicitly removes it.
-      if (isAwsCredential && incomingProviderSpecificData.sessionToken === "") {
-        delete incomingProviderSpecificData.sessionToken;
+      if (isAwsCredential) {
+        // Empty write-only fields mean "keep the stored credential"; null explicitly clears it.
+        for (const key of ["accessKeyId", "awsAccessKeyId", "sessionToken"]) {
+          if (incomingProviderSpecificData[key] === "") delete incomingProviderSpecificData[key];
+        }
       }
       updateData.providerSpecificData = {
         ...(existing.providerSpecificData || {}),
         ...incomingProviderSpecificData,
       };
-      if (isAwsCredential && incomingProviderSpecificData.sessionToken === null) {
-        delete updateData.providerSpecificData.sessionToken;
+      if (isAwsCredential) {
+        for (const key of ["accessKeyId", "awsAccessKeyId", "sessionToken"]) {
+          if (incomingProviderSpecificData[key] === null) delete updateData.providerSpecificData[key];
+        }
       }
 
       if (proxyConfig.hasAnyProxyField) {
