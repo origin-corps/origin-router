@@ -973,7 +973,7 @@ case "llm7": {
  */
 export async function testSingleConnection(id) {
   const connection = await getProviderConnectionById(id);
-  if (!connection) return { valid: false, error: "Connection not found", latencyMs: 0, testedAt: new Date().toISOString() };
+  if (!connection) return { valid: false, error: "Connection not found", notFound: true, latencyMs: 0, testedAt: new Date().toISOString() };
 
   const effectiveProxy = await resolveConnectionProxyConfig(connection.providerSpecificData || {});
 
@@ -986,7 +986,7 @@ export async function testSingleConnection(id) {
         lastError: proxyError,
         lastErrorAt: new Date().toISOString(),
       });
-      return { valid: false, error: proxyError, latencyMs: 0, testedAt: new Date().toISOString() };
+      return { valid: false, error: proxyError, redactionConnection: connection, latencyMs: 0, testedAt: new Date().toISOString() };
     }
   }
 
