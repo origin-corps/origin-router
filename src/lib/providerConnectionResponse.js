@@ -1,6 +1,6 @@
 import { AI_PROVIDERS } from "@/shared/constants/providers";
 
-const SENSITIVE_FIELD = /(?:api.?key|access.?token|refresh.?token|id.?token|session.?token|secret|password|credential|private.?key|authorization|cookie)/i;
+const SENSITIVE_FIELD = /(?:api.?key|access.?key|access.?token|refresh.?token|id.?token|session.?token|secret|password|credential|private.?key|authorization|cookie)/i;
 
 export function usesAwsCredentialForm(provider) {
   return AI_PROVIDERS[provider]?.credentialForm === "aws";
