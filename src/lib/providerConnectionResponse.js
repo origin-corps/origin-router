@@ -23,27 +23,15 @@ function scrubDiagnostic(value, secrets) {
   let safe = value;
   for (const secret of [...secrets].sort((a, b) => b.length - a.length)) {
     if (!secret) continue;
-    // Match credential values as standalone tokens. Very short values (for example,
-    // "a") must not corrupt ordinary words or machine-readable identifiers.
-    const escaped = secret.replace(/[.*+?^${}()|[\]\\]/g, "\\function scrubDiagnostic(value, secrets) {
-  if (typeof value !== "string") return value;
-  let safe = value;
-  for (const secret of [...secrets].sort((a, b) => b.length - a.length)) {
-    if (secret) safe = safe.split(secret).join("[REDACTED]");
-  }
-  return safe;
-}");
-    const startsWithWordChar = /^[A-Za-z0-9_]$/.test(secret[0]);
-    const endsWithWordChar = /^[A-Za-z0-9_]$/.test(secret[secret.length - 1]);
-    const pattern = new RegExp(
-      `${startsWithWordChar ? "(?<![A-Za-z0-9_])" : ""}${escaped}${endsWithWordChar ? "(?![A-Za-z0-9_])" : ""}`,
-      "g",
-    );
+    // Match credentials as standalone tokens so short values cannot corrupt words or IDs.
+    const escaped = secret.replace(/[|\\{}()[\]^$+*?.-]/g, "\\$&");
+    const leftBoundary = /^[A-Za-z0-9_]$/.test(secret[0]) ? "(?<![A-Za-z0-9_])" : "";
+    const rightBoundary = /^[A-Za-z0-9_]$/.test(secret[secret.length - 1]) ? "(?![A-Za-z0-9_])" : "";
+    const pattern = new RegExp(leftBoundary + escaped + rightBoundary, "g");
     safe = safe.replace(pattern, "[REDACTED]");
   }
   return safe;
 }
-
 function redactValue(value, secrets, fieldName = "") {
   if (typeof value === "string") {
     return DIAGNOSTIC_FIELD.test(fieldName) ? scrubDiagnostic(value, secrets) : value;
