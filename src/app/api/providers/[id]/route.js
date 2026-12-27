@@ -7,6 +7,7 @@ import {
 } from "@/models";
 import { toProviderConnectionResponse, usesAwsCredentialForm } from "@/lib/providerConnectionResponse";
 import { toSafeProviderErrorDetails } from "@/lib/providerError";
+import { mergeAwsProviderSpecificData } from "@/lib/providerConnectionUpdate";
 
 function normalizeProxyConfig(body = {}) {
   const hasAnyProxyField =
@@ -128,23 +129,12 @@ export async function PUT(request, { params }) {
     ) {
       const incomingProviderSpecificData = { ...(providerSpecificData || {}) };
       const isAwsCredential = usesAwsCredentialForm(existing.provider);
-      // The edit form cannot read the stored token back. An empty password field means
-      // keep the saved credential; null explicitly removes it.
-      if (isAwsCredential) {
-        // Empty write-only fields mean "keep the stored credential"; null explicitly clears it.
-        for (const key of ["accessKeyId", "awsAccessKeyId", "sessionToken"]) {
-          if (incomingProviderSpecificData[key] === "") delete incomingProviderSpecificData[key];
-        }
-      }
-      updateData.providerSpecificData = {
-        ...(existing.providerSpecificData || {}),
-        ...incomingProviderSpecificData,
-      };
-      if (isAwsCredential) {
-        for (const key of ["accessKeyId", "awsAccessKeyId", "sessionToken"]) {
-          if (incomingProviderSpecificData[key] === null) delete updateData.providerSpecificData[key];
-        }
-      }
+      updateData.providerSpecificData = isAwsCredential
+        ? mergeAwsProviderSpecificData(existing.providerSpecificData || {}, incomingProviderSpecificData)
+        : {
+            ...(existing.providerSpecificData || {}),
+            ...incomingProviderSpecificData,
+          };
 
       if (proxyConfig.hasAnyProxyField) {
         updateData.providerSpecificData.connectionProxyEnabled = proxyConfig.connectionProxyEnabled;
