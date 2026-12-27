@@ -22,7 +22,24 @@ function scrubDiagnostic(value, secrets) {
   if (typeof value !== "string") return value;
   let safe = value;
   for (const secret of [...secrets].sort((a, b) => b.length - a.length)) {
+    if (!secret) continue;
+    // Match credential values as standalone tokens. Very short values (for example,
+    // "a") must not corrupt ordinary words or machine-readable identifiers.
+    const escaped = secret.replace(/[.*+?^${}()|[\]\\]/g, "\\function scrubDiagnostic(value, secrets) {
+  if (typeof value !== "string") return value;
+  let safe = value;
+  for (const secret of [...secrets].sort((a, b) => b.length - a.length)) {
     if (secret) safe = safe.split(secret).join("[REDACTED]");
+  }
+  return safe;
+}");
+    const startsWithWordChar = /^[A-Za-z0-9_]$/.test(secret[0]);
+    const endsWithWordChar = /^[A-Za-z0-9_]$/.test(secret[secret.length - 1]);
+    const pattern = new RegExp(
+      `${startsWithWordChar ? "(?<![A-Za-z0-9_])" : ""}${escaped}${endsWithWordChar ? "(?![A-Za-z0-9_])" : ""}`,
+      "g",
+    );
+    safe = safe.replace(pattern, "[REDACTED]");
   }
   return safe;
 }
