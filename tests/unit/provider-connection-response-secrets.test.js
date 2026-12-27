@@ -86,6 +86,20 @@ describe("provider connection response credential redaction", () => {
     expect(response.lastError).toBe("Rejected credential [REDACTED]");
   });
 
+  it("redacts a one-character credential as a token without corrupting identifiers or words", () => {
+    const shortSecret = "a";
+    const response = toProviderConnectionResponse({
+      id: "connection-a",
+      provider: "provider-a",
+      apiKey: shortSecret,
+      lastError: "Provider rejected a with HTTP 401",
+    });
+    expect(response.id).toBe("connection-a");
+    expect(response.provider).toBe("provider-a");
+    expect(response.lastError).toBe("Provider rejected [REDACTED] with HTTP 401");
+    expect(JSON.stringify(response)).not.toContain('"apiKey":"a"');
+  });
+
   it("redacts GLM token fields from provider responses and diagnostics", () => {
     const glmToken = "glm-test-token-value";
     const response = toProviderConnectionResponse({
