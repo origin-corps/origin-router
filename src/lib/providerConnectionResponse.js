@@ -24,7 +24,7 @@ function scrubDiagnostic(value, secrets) {
   for (const secret of [...secrets].sort((a, b) => b.length - a.length)) {
     if (!secret) continue;
     // Match credentials as standalone tokens so short values cannot corrupt words or IDs.
-    const escaped = secret.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\const escaped = secret.replace(/[|\\{}()[\]^$+*?.-]/g, "\\$&");");
+    const escaped = [...secret].map((char) => "\\^$.*+?()[]{}|".includes(char) ? "\\" + char : char).join("");
     const leftBoundary = /^[A-Za-z0-9_]$/.test(secret[0]) ? "(?<![A-Za-z0-9_])" : "";
     const rightBoundary = /^[A-Za-z0-9_]$/.test(secret[secret.length - 1]) ? "(?![A-Za-z0-9_])" : "";
     const pattern = new RegExp(leftBoundary + escaped + rightBoundary, "g");
