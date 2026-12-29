@@ -25,8 +25,11 @@ function scrubDiagnostic(value, secrets) {
     if (!secret) continue;
     // Match credentials as standalone tokens so short values cannot corrupt words or IDs.
     const escaped = [...secret].map((char) => "\\^$.*+?()[]{}|".includes(char) ? "\\" + char : char).join("");
-    const leftBoundary = /^[A-Za-z0-9_]$/.test(secret[0]) ? "(?<![A-Za-z0-9_])" : "";
-    const rightBoundary = /^[A-Za-z0-9_]$/.test(secret[secret.length - 1]) ? "(?![A-Za-z0-9_])" : "";
+    // Long credential values are distinctive: redact them even when embedded in provider payload text.
+    // Short values retain token boundaries to avoid corrupting ordinary diagnostic words.
+    const useBoundaries = secret.length < 8;
+    const leftBoundary = useBoundaries && /^[A-Za-z0-9_]$/.test(secret[0]) ? "(?<![A-Za-z0-9_])" : "";
+    const rightBoundary = useBoundaries && /^[A-Za-z0-9_]$/.test(secret[secret.length - 1]) ? "(?![A-Za-z0-9_])" : "";
     const pattern = new RegExp(leftBoundary + escaped + rightBoundary, "g");
     safe = safe.replace(pattern, "[REDACTED]");
   }
