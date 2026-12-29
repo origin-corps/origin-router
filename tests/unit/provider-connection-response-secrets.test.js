@@ -112,4 +112,45 @@ describe("provider connection response credential redaction", () => {
     expect(response.lastError).toBe("GLM rejected [REDACTED]");
   });
 
+  it("removes GLM OAuth credentials nested in providerSpecificData and preserves safe token metadata", () => {
+    const jwt = "glm-zcode-jwt-secret-123";
+    const business = "glm-zai-business-secret-456";
+    const connection = {
+      id: "glm-oauth-connection",
+      provider: "glm",
+      providerSpecificData: {
+        zcodeJwtToken: jwt,
+        zaiBusinessToken: business,
+        tokenType: "Bearer",
+        tokenExpiresIn: 3600,
+      },
+      lastError: `OAuth failed for ${jwt} and ${business}`,
+    };
+    const response = toProviderConnectionResponse(connection);
+    expect(response.providerSpecificData).toEqual({ tokenType: "Bearer", tokenExpiresIn: 3600 });
+    expect(response.lastError).toBe("OAuth failed for [REDACTED] and [REDACTED]");
+    expect(JSON.stringify(response)).not.toContain(jwt);
+    expect(JSON.stringify(response)).not.toContain(business);
+  });
+
+  it("redacts credentials embedded inside longer diagnostic values", () => {
+    const secret = "provider-secret-embedded-987";
+    const response = toProviderConnectionResponse({
+      apiKey: secret,
+      lastError: `upstream_payload_prefix${secret}suffix`,
+    });
+    expect(response.lastError).toBe("upstream_payload_prefix[REDACTED]suffix");
+  });
+
+  it("redacts secrets inside nested diagnostic objects", () => {
+    const secret = "nested-provider-secret-654";
+    const response = toProviderConnectionResponse({
+      apiKey: secret,
+      lastError: { details: { raw: `provider said ${secret}` }, code: "HTTP_401" },
+    });
+    expect(response.lastError).toEqual({
+      details: { raw: "provider said [REDACTED]" },
+      code: "HTTP_401",
+    });
+  });
 });
