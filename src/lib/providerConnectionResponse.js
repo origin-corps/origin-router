@@ -1,6 +1,6 @@
 import { AI_PROVIDERS } from "@/shared/constants/providers";
 
-const SENSITIVE_FIELD = /(?:api.?key|api.?token|access.?key|access.?token|refresh.?token|id.?token|session.?token|glm.?token|secret|password|credential|private.?key|authorization|cookie)/i;
+const SENSITIVE_FIELD = /(?:api.?key|api.?token|access.?key|access.?token|refresh.?token|id.?token|session.?token|glm.?token|zcode.?jwt.?token|zai.?business.?token|secret|password|credential|private.?key|authorization|cookie)/i;
 const DIAGNOSTIC_FIELD = /(?:error|message|diagnostic|description|detail|warning|statusText)/i;
 
 export function usesAwsCredentialForm(provider) {
@@ -32,16 +32,16 @@ function scrubDiagnostic(value, secrets) {
   }
   return safe;
 }
-function redactValue(value, secrets, fieldName = "") {
+function redactValue(value, secrets, fieldName = "", insideDiagnostic = false) {
   if (typeof value === "string") {
-    return DIAGNOSTIC_FIELD.test(fieldName) ? scrubDiagnostic(value, secrets) : value;
+    return insideDiagnostic || DIAGNOSTIC_FIELD.test(fieldName) ? scrubDiagnostic(value, secrets) : value;
   }
-  if (Array.isArray(value)) return value.map((item) => redactValue(item, secrets, fieldName));
+  if (Array.isArray(value)) return value.map((item) => redactValue(item, secrets, fieldName, insideDiagnostic || DIAGNOSTIC_FIELD.test(fieldName)));
   if (!value || typeof value !== "object") return value;
   const safe = {};
   for (const [key, child] of Object.entries(value)) {
     if (SENSITIVE_FIELD.test(key)) continue;
-    safe[key] = redactValue(child, secrets, key);
+    safe[key] = redactValue(child, secrets, key, insideDiagnostic || DIAGNOSTIC_FIELD.test(key));
   }
   return safe;
 }
