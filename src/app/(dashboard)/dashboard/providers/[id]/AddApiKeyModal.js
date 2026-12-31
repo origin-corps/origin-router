@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import ConnectionStatus, { validationState } from "./ConnectionStatus";
+import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Button, Badge, Input, Modal, Select } from "@/shared/components";
+import { Button, Input, Modal, Select } from "@/shared/components";
 import { AI_PROVIDERS } from "@/shared/constants/providers";
 import { planBulkAdd } from "@/shared/utils/bulkAdd";
 
@@ -107,21 +108,38 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
     return !!formData.apiKey;
   };
 
+  const ready = isOllamaLocal || (apiKeySatisfied()
+    && (!isCloudflareAi || !!cloudflareData.accountId)
+    && (!isAzure || !!(azureData.azureEndpoint && azureData.deployment && azureData.organization)));
+
+  // Discard late responses after an edit or a change of provider.
+  const revision = useRef(0);
+  useEffect(() => {
+    revision.current++;
+    setValidationResult(null);
+    setValidating(false);
+  }, [isOpen, provider, formData.apiKey, formData.ollamaHostUrl, azureData, cloudflareData, bedrockData, region]);
+
   const handleValidate = async () => {
+    const request = revision.current;
     setValidating(true);
+    let result = "unavailable";
     try {
       const res = await fetch("/api/providers/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ provider, apiKey: formData.apiKey, providerSpecificData: buildProviderSpecificData() }),
       });
-      const data = await res.json();
-      setValidationResult(data.valid ? "success" : "failed");
+      result = validationState(res, res.ok ? await res.json() : null);
     } catch {
-      setValidationResult("failed");
+      // Network errors and unreadable responses do not prove a credential is invalid.
     } finally {
-      setValidating(false);
+      if (request === revision.current) {
+        setValidationResult(result);
+        setValidating(false);
+      }
     }
+    return result === "connected";
   };
 
   const handleSubmit = async () => {
@@ -135,23 +153,7 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
 
     setSaving(true);
     try {
-      let isValid = false;
-      try {
-        setValidating(true);
-        setValidationResult(null);
-        const res = await fetch("/api/providers/validate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ provider, apiKey: formData.apiKey, providerSpecificData: buildProviderSpecificData() }),
-        });
-        const data = await res.json();
-        isValid = !!data.valid;
-        setValidationResult(isValid ? "success" : "failed");
-      } catch {
-        setValidationResult("failed");
-      } finally {
-        setValidating(false);
-      }
+      const isValid = await handleValidate();
 
       await onSave({
         name: formData.name || (isOllamaLocal ? "Ollama Local" : ""),
@@ -290,14 +292,15 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
           <div className="flex gap-2">
             <Input
               label={credentialLabel}
-              type={isCookie ? "text" : "password"}
+              type="password"
+              aria-label={credentialLabel}
               value={formData.apiKey}
               onChange={(e) => setFormData({ ...formData, apiKey: e.target.value })}
               placeholder={credentialPlaceholder}
               className="flex-1"
             />
             <div className="pt-6">
-              <Button onClick={handleValidate} disabled={!apiKeySatisfied() || validating || saving} variant="secondary">
+              <Button onClick={handleValidate} disabled={!ready || validating || saving} variant="secondary">
                 {validating ? "Checking..." : "Check"}
               </Button>
             </div>
@@ -342,13 +345,9 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
             Leave blank to use <code>http://localhost:11434</code>. For remote Ollama, enter the full host URL (e.g. <code>http://192.168.1.10:11434</code>).
           </p>
         )}
-        {validationResult && (
-          <Badge variant={validationResult === "success" ? "success" : "error"}>
-            {validationResult === "success" ? "Valid" : "Invalid"}
-          </Badge>
-        )}
+        <ConnectionStatus ready={ready} testing={validating} result={validationResult} />
         {error && (
-          <p className="text-xs text-red-500 break-words">{error}</p>
+          <p role="alert" className="text-xs text-red-500">Could not save the connection. Check the settings and retry.</p>
         )}
         {isCompatible && (
           <p className="text-xs text-text-muted">
@@ -473,7 +472,7 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
         </p>
 
         <div className="flex gap-2">
-          <Button onClick={handleSubmit} fullWidth disabled={saving || (!isOllamaLocal && (!formData.name || !apiKeySatisfied())) || (isCompatible && !formData.defaultModel.trim()) || (isAzure && (!azureData.azureEndpoint || !azureData.deployment || !azureData.organization)) || (isCloudflareAi && !cloudflareData.accountId)}>
+          <Button onClick={handleSubmit} fullWidth disabled={saving || validating || (!isOllamaLocal && (!formData.name || !apiKeySatisfied())) || (isCompatible && !formData.defaultModel.trim()) || (isAzure && (!azureData.azureEndpoint || !azureData.deployment || !azureData.organization)) || (isCloudflareAi && !cloudflareData.accountId)}>
             {saving ? "Saving..." : "Save"}
           </Button>
           <Button onClick={onClose} variant="ghost" fullWidth>

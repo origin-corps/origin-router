@@ -11,9 +11,12 @@ on:
     branches: [main]
   pull_request:
 
+# Never cancel a run. A superseded PR push used to kill the older run mid-flight
+# (eight cancelled runs on 21 and 27 Dec 2026), destroying the evidence that
+# run was producing. Each run gets its own group so every one finishes.
 concurrency:
-  group: test-${{ github.ref }}
-  cancel-in-progress: true
+  group: test-${{ github.ref }}-run-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   unit:
