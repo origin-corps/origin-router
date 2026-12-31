@@ -1,6 +1,6 @@
 {
   "name": "origin-router-desktop",
-  "version": "0.7",
+  "version": "0.8",
   "private": true,
   "description": "OriginRouter Desktop window",
   "main": "main.js",

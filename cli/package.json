@@ -1,6 +1,6 @@
 {
   "name": "@origin-corps/origin-router",
-  "version": "0.7",
+  "version": "0.8",
   "description": "OriginRouter CLI - start and manage the OriginRouter server",
   "author": "Origin Corps",
   "license": "MIT",

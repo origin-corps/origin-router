@@ -1,7 +1,22 @@
-# Unreleased
+# 0.8 (2026-12-31)
 
 ## Added
 - **Native ARM64 installers for every variant, on every OS.** Windows now ships `OriginRouter-Setup-<v>-win-arm64.exe`, `OriginRouter-Desktop-Setup-<v>-win-arm64.exe` and `OriginRouter-win-arm64-portable.zip` next to the x64 assets (whose names are unchanged); Linux gains `OriginRouter-linux-arm64-portable.zip`; and the macOS portable — already built on an ARM runner — is also published as `OriginRouter-mac-arm64-portable.zip` so its architecture is visible in the name. Each release leg now asserts the runner's real architecture before building, so a runner-label drift fails the release instead of mislabelling an asset. `install.ps1` (`-Arch` override added) and `install.sh` detect the machine's architecture and download the matching build, and the silent updater picks the installer for its own architecture — an x64 install can never be handed the arm64 installer, whose architecture gate would reject it. The CLI tarball is architecture-neutral JavaScript (its native dependency is installed at runtime on the user's machine) and the Docker image was already multi-arch, so neither changes.
+- **Deftrouter as an optional chat provider.** Registered in the provider registry and exposed under API keys, with the saved-connection Test action validating through `GET /v1/models` and a regression test covering the saved-connection path. Contributed by [@charliesheep7](https://github.com/charliesheep7).
+- **MartLLM as an optional chat provider.** Registered with the same models-probe wiring, both registry baselines, the golden URL/header snapshot and five regression tests. Contributed by [@al-global-tech](https://github.com/al-global-tech).
+- **Faster cold start.** The gateway's boot steps that do not depend on each other — the Panda status probe, the OriginFold store install and the headroom auto-start — now run in parallel instead of serially, so a cold start pays the slowest of them once rather than the sum.
+
+## Fixed
+- **Provider credentials no longer survive the connection API.** `toProviderConnectionResponse` strips API keys, OAuth tokens and secrets, AWS access keys and session tokens, GLM's `zcodeJwtToken`/`zaiBusinessToken`, GitHub's `copilotToken` and Xiaomi MiMo's `mimoPassToken`, and scrubs any known credential value out of diagnostic text before a response leaves the server. Connection identifiers and non-sensitive status stay intact. Contributed by [@satyamdev067-jpg](https://github.com/satyamdev067-jpg), completed with the `copilotToken`/`mimoPassToken` gap closed and a full redaction test suite.
+- **Blank AWS credential edits no longer erase the saved key.** A form submit that leaves the Access Key ID or session token blank keeps the stored value; an explicitly cleared field still removes it. The provider-test diagnostic redaction is bound to the credential snapshot the probe actually used, and a deleted connection returns an explicit 404 instead of `valid: true` with a failure message.
+- **Temporary connection failures are told apart from invalid credentials.** A provider that answers 5xx or times out no longer marks a good key as rejected.
+- **Package advisories patched.** `gitbook` moved from Next.js 16.1.1 to `^16.4.6` and `desktop` from Electron 33.4.11 to `^42.11.16`, closing the unauthorised-RCE and related advisories Dependabot reported on those two manifests.
+- **The Docker workflow can publish again.** It pushed to the retired `origin-labs-ai` namespace; it now targets `origin-corps/origin-router`, which is where the package actually lives.
+
+## Changed
+- **The repo identity is Origin Corps throughout.** The README byline and copyright line name the maintainer, the LICENSE holder is Origin Corps, `/v0.6`-era "Origin Labs AI" references are gone from the current tree, and the root and CLI `package.json` files declare their author, license and repository.
+- **Lint runs clean.** `eslint` reports zero errors on the tree (153 before). React Compiler's purity rules stay visible as warnings for the existing dashboard surface, the tests directory is excluded from the React rules, and stale `eslint-disable` directives that named unconfigured or downgraded rules are removed.
+- **Docs match the code.** The provider count, locale count and token-saver claims in the README were re-derived from the registry and the i18n config, the `from source` clone directory was corrected, and a duplicated nav link was removed.
 
 # 0.7 (2026-12-10)
 
