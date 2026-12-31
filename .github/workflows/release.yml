@@ -285,7 +285,7 @@ jobs:
         run: |
           $out = "dist\portable"
           New-Item -ItemType Directory -Force -Path $out | Out-Null
-          $suffix = if ($env:EXPECTED_ARCH -eq "arm64") { "-win-arm64" } else { "" }
+          $suffix = if ($env:EXPECTED_ARCH -eq "arm64") { "-arm64" } else { "" }
           $zipName = "OriginRouter-win$suffix-portable.zip"
           $zip = Join-Path $out $zipName
           $sevenZip = Join-Path ${env:ProgramFiles} "7-Zip\7z.exe"
