@@ -5,7 +5,7 @@
 
   **One endpoint for every AI provider. Never stop coding.**
 
-  Route across **192+ providers** and **24 routing strategies** from a single local port, fold months-long conversations to a fraction of their tokens (OriginFold), fall back before an upstream error ever reaches your code, and cut **60-90%** of tool-output tokens.
+  Route across **190+ providers** and **24 routing strategies** from a single local port, fold months-long conversations to a fraction of their tokens (OriginFold), fall back before an upstream error ever reaches your code, and cut tool-output tokens before they ever enter the prompt.
 
   <p>
     <a href="#-install"><b>Install</b></a> •
@@ -22,7 +22,7 @@
   [![License: MIT](https://img.shields.io/github/license/origin-corps/origin-router?style=flat-square)](LICENSE)
   [![Docker](https://img.shields.io/badge/docker-ghcr.io%2Forigin--corps%2Forigin--router-2B7FFF?style=flat-square&logo=docker&logoColor=white)](https://github.com/origin-corps/origin-router/pkgs/container/origin-router)
   [![Local first](https://img.shields.io/badge/data-never%20leaves%20your%20machine-22c55e?style=flat-square)](https://github.com/origin-corps/origin-router/blob/main/docs/ARCHITECTURE.md)
-  [![UI languages](https://img.shields.io/badge/UI-37%20languages-8b5cf6?style=flat-square)](i18n)
+  [![UI languages](https://img.shields.io/badge/UI-35%20languages-8b5cf6?style=flat-square)](src/i18n/config.js)
 </div>
 
 ---
@@ -298,11 +298,11 @@ Combos also answer on **`POST /v1/origin`**, which accepts OpenAI chat, Anthropi
 
 The dashboard's **Token Saver** page is where the money is:
 
-| Saver | What it does | Measured effect |
+| Saver | What it does | Effect |
 |---|---|---|
-| **RTK** (tool output) | Compresses `git`, `grep`, `ls`, `tree`, `logs` output before it enters the prompt. | **60-90% fewer input tokens** |
+| **RTK** (tool output) | Compresses `git`, `grep`, `ls`, `tree`, `logs` output before it enters the prompt. | fewer input tokens (payload-dependent) |
 | **Headroom** | Compresses the prompt itself through `/v1/compress` before routing. | prompt bytes shrink |
-| **Caveman** | Terse-style system prompt. | **~65% fewer output tokens** (up to 87%) |
+| **Caveman** | Terse-style system prompt. | fewer output tokens (payload-dependent) |
 | **Ponytail** | Biases the model towards minimal code: YAGNI, reuse still, deletion over addition. | shorter diffs |
 
 RTK is **fail-open by design**: if compression cannot make a payload smaller, the original payload is sent unchanged. A savings feature must never break a request.
@@ -338,7 +338,7 @@ The provider graveyard ([docs/PROVIDER-GRAVEYARD.md](docs/PROVIDER-GRAVEYARD.md)
 
 </div>
 
-The dashboard is available in **37 languages** and follows the light/dark theme of your system.
+The dashboard is available in **35 languages** and follows the light/dark theme of your system.
 
 ---
 
@@ -414,8 +414,8 @@ The dashboard is available in **37 languages** and follows the light/dark theme 
 
 ## 👥 Built by
 
-OriginRouter is built by **Origin Labs AI** — a local-first AI router that keeps your keys, your usage and your prompts on your own machine.
+OriginRouter is built by **Satyam Thakur** ([@samgsx](https://github.com/samgsx)) — a local-first AI router that keeps your keys, your usage and your prompts on your own machine. Contributions are welcome; the merged PRs from SurjaPal, AndresBarriosProgramacion26, charliesheep7 and satyamdev067-jpg show the shape of work that lands.
 
 ## 📄 License
 
-[MIT](LICENSE) © Origin Labs AI
+[MIT](LICENSE) © Satyam Thakur
