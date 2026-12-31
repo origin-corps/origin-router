@@ -5,7 +5,7 @@
 
   **One endpoint for every AI provider. Never stop coding.**
 
-  Route across **190+ providers** and **24 routing strategies** from a single local port, fold months-long conversations to a fraction of their tokens (OriginFold), fall back before an upstream error ever reaches your code, and cut tool-output tokens before they ever enter the prompt.
+  Route across **190+ providers** and **24 routing strategies** from a single local port, fold months-long conversations to a fraction of their tokens (OriginFold), fall back before an upstream error ever reaches your code, and compress tool output before a single byte enters the prompt.
 
   <p>
     <a href="#-install"><b>Install</b></a> •
@@ -13,7 +13,6 @@
     <a href="#-combos"><b>Combos</b></a> •
     <a href="#-token-saver"><b>Token Saver</b></a> •
     <a href="#-screenshots"><b>Screenshots</b></a> •
-    <a href="#-install"><b>Install</b></a> •
     <a href="#-docs"><b>Docs</b></a>
   </p>
 
@@ -112,7 +111,7 @@ The volume holds the SQLite database, your keys and your logs. Mount it and the 
 
 ```bash
 git clone https://github.com/origin-corps/origin-router.git
-cd origin-router-suite
+cd origin-router
 npm install
 npm run build
 npm start            # gateway + dashboard on http://localhost:20128
