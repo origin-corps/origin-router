@@ -26,7 +26,7 @@ export default function DataManagerSection() {
 
   useEffect(() => {
     refresh();
-  }, [refresh]); // eslint-disable-line react-hooks/set-state-in-effect -- initial async load
+  }, [refresh]);
 
   const post = useCallback(async (payload) => {
     setBusy(payload.action || payload.preset);

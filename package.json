@@ -2,6 +2,16 @@
   "name": "origin-router-app",
   "version": "0.7",
   "description": "OriginRouter web dashboard",
+  "author": "Origin Corps",
+  "license": "MIT",
+  "homepage": "https://github.com/origin-corps/origin-router#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/origin-corps/origin-router.git"
+  },
+  "bugs": {
+    "url": "https://github.com/origin-corps/origin-router/issues"
+  },
   "private": true,
   "scripts": {
     "brand:audit": "node scripts/brand-audit.mjs",

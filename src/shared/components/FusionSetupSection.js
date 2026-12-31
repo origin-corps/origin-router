@@ -52,7 +52,7 @@ export default function FusionSetupSection() {
 
   useEffect(() => {
     refresh();
-  }, [refresh]); // eslint-disable-line react-hooks/set-state-in-effect -- initial load is an async fetch, not a sync setState
+  }, [refresh]);
 
   const post = useCallback(
     async (payload) => {

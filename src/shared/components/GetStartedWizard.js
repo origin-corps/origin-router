@@ -1406,7 +1406,7 @@ export default function GetStartedWizard({
                   download
                 </span>
                 <span className="flex min-w-0 flex-col">
-                  <span className="text-xs font-semibold text-text-main">Yes — I'll download models</span>
+                  <span className="text-xs font-semibold text-text-main">Yes — I&apos;ll download models</span>
                   <span className="text-[11px] leading-4 text-text-muted">
                     Ollama, Hugging Face files and local engines stay reachable from the Local Models page.
                   </span>
