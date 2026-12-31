@@ -1,6 +1,6 @@
 import { AI_PROVIDERS } from "@/shared/constants/providers";
 
-const SENSITIVE_FIELD = /(?:api.?key|api.?token|access.?key|access.?token|refresh.?token|id.?token|session.?token|glm.?token|zcode.?jwt.?token|zai.?business.?token|secret|password|credential|private.?key|authorization|cookie)/i;
+const SENSITIVE_FIELD = /(?:api.?key|api.?token|access.?key|access.?token|refresh.?token|id.?token|session.?token|glm.?token|zcode.?jwt.?token|zai.?business.?token|copilot.?token|mimo.?pass.?token|secret|password|credential|private.?key|authorization|cookie)/i;
 const DIAGNOSTIC_FIELD = /(?:error|message|diagnostic|description|detail|warning|statusText)/i;
 
 export function usesAwsCredentialForm(provider) {

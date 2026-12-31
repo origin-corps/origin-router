@@ -133,6 +133,27 @@ describe("provider connection response credential redaction", () => {
     expect(JSON.stringify(response)).not.toContain(business);
   });
 
+  it("removes provider-specific token aliases nested in providerSpecificData", () => {
+    const copilotToken = "ghu_github-copilot-session-111";
+    const mimoPassToken = "mimo-pass-session-222";
+    const connection = {
+      id: "session-connections",
+      provider: "github",
+      providerSpecificData: {
+        copilotToken,
+        mimoPassToken,
+        mimoUserId: "user-77",
+      },
+      lastError: `Sessions rejected: ${copilotToken} / ${mimoPassToken}`,
+    };
+    const response = toProviderConnectionResponse(connection);
+    expect(response.providerSpecificData).toEqual({ mimoUserId: "user-77" });
+    expect(response.lastError).toBe("Sessions rejected: [REDACTED] / [REDACTED]");
+    const serialized = JSON.stringify(response);
+    expect(serialized).not.toContain(copilotToken);
+    expect(serialized).not.toContain(mimoPassToken);
+  });
+
   it("redacts credentials embedded inside longer diagnostic values", () => {
     const secret = "provider-secret-embedded-987";
     const response = toProviderConnectionResponse({
