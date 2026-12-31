@@ -199,7 +199,9 @@ export const WINDSURF_CONFIG = {
   planStatusPath: "/exa.seat_management_pb.SeatManagementService/GetPlanStatus",
   userStatusPath: "/exa.seat_management_pb.SeatManagementService/GetUserStatus",
   defaultApiServerUrl: "https://server.codeium.com",
-  firebaseApiKey: "AIzaSyDsOl-1XpT5err0Tcn0TFFod1H8gVGIycY",
+  // The Windsurf web Firebase key is public client configuration, not a
+  // secret — the registry entry is the single source of truth for it.
+  firebaseApiKey: PROVIDER_OAUTH["windsurf"]?.firebaseApiKey,
   callbackPath: "/windsurf-auth-callback",
   userAgent: "antigravity-cockpit-tools",
   oauthTimeoutMs: 600_000,
