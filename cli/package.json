@@ -2,6 +2,8 @@
   "name": "@origin-corps/origin-router",
   "version": "0.7",
   "description": "OriginRouter CLI - start and manage the OriginRouter server",
+  "author": "Origin Corps",
+  "license": "MIT",
   "homepage": "https://github.com/origin-corps/origin-router#readme",
   "repository": {
     "type": "git",
@@ -51,7 +53,6 @@
     "ai",
     "api"
   ],
-  "license": "MIT",
   "devDependencies": {
     "esbuild": "^0.25.12",
     "nodemon": "^3.1.14"
